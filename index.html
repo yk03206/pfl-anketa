@@ -112,15 +112,18 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   .card-opt b{display:block;margin-bottom:3px}
   .card-opt span{color:var(--muted);font-size:14px}
   .sched-hint{margin:0 0 10px;color:var(--muted);font-size:14px}
+  .sched-cards{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
   .sched-card{position:relative;display:flex}
-  .sched-card .card-opt{width:100%;padding-right:38px}
-  .sched-svg{display:block;width:150px;height:60px;margin:8px 0 6px}
+  .sched-card .card-opt{width:100%;display:grid;grid-template-rows:auto 60px auto;row-gap:8px;align-content:start}
+  .sched-card .card-opt b{margin:0;min-height:2.7em;line-height:1.35;padding-right:26px;align-self:start}
+  .sched-card .card-opt span{align-self:start}
+  .sched-svg{display:block;width:100%;height:60px}
   .sched-svg .bd,.sched-legend .bd{fill:var(--accent);background:var(--accent)}
   .sched-svg .bi,.sched-legend .bi{fill:#b9c7ee;background:#b9c7ee}
   .sched-legend{margin:8px 0 0;color:var(--muted);font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
   .sched-legend .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-left:6px}
   .sched-legend .sw:first-child{margin-left:0}
-  .sched-card .info{position:absolute;top:6px;right:6px;width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:17px;line-height:1;cursor:pointer}
+  .sched-card .info{position:absolute;top:6px;right:6px;width:28px;height:28px;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:17px;line-height:1;cursor:pointer}
   .sched-card .info:hover,.sched-card .info:focus-visible,.sched-card.tip-on .info{color:var(--accent);background:var(--soft)}
   .sched-card .tip{display:none;position:absolute;z-index:5;top:40px;left:8px;right:8px;background:#1f2533;color:#fff;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.45;box-shadow:0 6px 20px rgba(0,0,0,.18)}
   .sched-card .info:hover + .tip,.sched-card .info:focus-visible + .tip,.sched-card.tip-on .tip{display:block}
@@ -187,6 +190,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   .send-note{border:2px solid var(--accent);padding:16px 18px}
   .send-big{font-size:18px;font-weight:600;margin:0;line-height:1.35}
   .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1c2230;color:#fff;padding:10px 16px;border-radius:8px;z-index:50;font-size:15px;max-width:90vw}
+  @media (max-width:639px){.sched-cards{grid-template-columns:1fr}.sched-card .card-opt b{min-height:0}}
   @media (max-width:820px){
     .layout{grid-template-columns:minmax(0,1fr)}
     header.top{position:static}
@@ -868,7 +872,7 @@ const OPT = {
   SCHED_TYPE: {
     'Аннуитет': ['Равными платежами', 'Каждый месяц одна сумма. В начале в ней больше процентов, к концу — больше долга',
       'Платёж одинаковый весь срок, поэтому его легко планировать. Проценты начисляются на остаток долга: пока долг большой, в платеже больше процентов, к концу срока почти весь платёж идёт в погашение долга.'],
-    'Равные платежи по телу': ['Долг равными частями + проценты', 'Самые большие платежи в начале, дальше меньше',
+    'Равные платежи по телу': ['Долг частями + проценты', 'Самые большие платежи в начале, дальше меньше',
       'Каждый месяц гасится одна и та же часть долга, а проценты начисляются на оставшийся долг. Поэтому первые платежи самые большие и с каждым месяцем уменьшаются.'],
     [V_CUSTOM]: ['Свой график', 'Вы сами указываете, когда и сколько долга гасить. Проценты платятся ежемесячно',
       'Подходит, если деньги приходят неравномерно — например, сезонно или крупными суммами. Месяцы и суммы погашения вы укажете в таблице ниже, в сумме они равны сумме финансирования.'],
@@ -1160,19 +1164,23 @@ const baseHint = (g, txt) => `<p class="ex base-hint" data-basehint="${g}">${esc
 /* Схема платежей для карточек «Как удобнее возвращать долг»: столбики по месяцам, без цифр.
    Тёмная часть столбика — погашение долга, светлая — проценты. Только картинка, к расчётам модели отношения не имеет. */
 function schedSvg(opt) {
-  const n = 12, r = 0.045, parts = opt === 'Аннуитет' ? null : opt === 'Равные платежи по телу' ? Array(n).fill(1 / n)
-    : [0, 0, 0.06, 0, 0.14, 0, 0, 0.24, 0, 0.1, 0, 0.46];
-  const pay = r / (1 - Math.pow(1 + r, -n)); let bal = 1; const bars = [];
-  for (let k = 0; k < n; k++) { const i = bal * r, d = parts ? parts[k] : pay - i; bars.push([d, i]); bal -= d; }
+  const n = 12, r = 0.045, pay = r / (1 - Math.pow(1 + r, -n));
+  // «Свой график»: столбики неровные, но примерно одной высоты, чуть выше раз в квартал; последний не самый высокий
+  const shape = [1, .93, 1.12, .96, .91, 1.14, .94, .99, 1.1, .93, .95, .96];
+  const run = c => { let bal = 1; return Array.from({ length: n }, (_, k) => { const i = bal * r,
+    d = opt === 'Аннуитет' ? pay - i : opt === 'Равные платежи по телу' ? 1 / n : Math.max(0, c * shape[k] - i); bal -= d; return [d, i]; }); };
+  let c = pay; if (opt !== 'Аннуитет' && opt !== 'Равные платежи по телу')
+    for (let t = 0; t < 30; t++) c *= 1 + (1 - run(c).reduce((a, [d]) => a + d, 0)) * 0.5; // подбираем, чтобы долг гасился целиком
+  const bars = run(c);
   const max = Math.max(...bars.map(([d, i]) => d + i)), H = 44, w = 7;
-  return `<svg class="sched-svg" viewBox="0 0 120 48" aria-hidden="true" focusable="false">${bars.map(([d, i], k) => {
+  return `<svg class="sched-svg" viewBox="0 0 120 48" preserveAspectRatio="none" aria-hidden="true" focusable="false">${bars.map(([d, i], k) => {
     const x = 1 + k * 10, hd = d / max * H, hi = i / max * H;
-    return `<rect class="bi" x="${x}" y="${(48 - hd - hi).toFixed(2)}" width="${w}" height="${hi.toFixed(2)}" rx="1"/>${hd > 0 ? `<rect class="bd" x="${x}" y="${(48 - hd).toFixed(2)}" width="${w}" height="${hd.toFixed(2)}"/>` : ''}`; }).join('')}</svg>`;
+    return `<rect class="bi" x="${x}" y="${(48 - hd - hi).toFixed(2)}" width="${w}" height="${hi.toFixed(2)}"/>${hd > 0 ? `<rect class="bd" x="${x}" y="${(48 - hd).toFixed(2)}" width="${w}" height="${hd.toFixed(2)}"/>` : ''}`; }).join('')}</svg>`;
 }
 function schedCardsHtml(code) {
   const v = S.values[code];
   return `<p class="sched-hint">Выберите вариант — его можно будет обсудить с менеджером.</p>
-    <div class="cards" role="radiogroup">${fieldOptions(code).map((o, n) => { const l = (OPT[code] || {})[o] || [o];
+    <div class="cards sched-cards" role="radiogroup">${fieldOptions(code).map((o, n) => { const l = (OPT[code] || {})[o] || [o];
       return `<div class="sched-card"><button type="button" class="card-opt${v === o ? ' on' : ''}" role="radio" aria-checked="${v === o}" data-f="${code}" data-opt="${esc(o)}">
         <b>${esc(l[0])}</b>${schedSvg(o)}${l[1] ? `<span>${esc(l[1])}</span>` : ''}</button>
         ${l[2] ? `<button type="button" class="info" data-tip aria-expanded="false" aria-controls="tip_${n}" aria-label="Подробнее: ${esc(l[0])}">ⓘ</button>
