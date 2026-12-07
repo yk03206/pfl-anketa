@@ -111,6 +111,19 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   .card-opt{border:1px solid var(--line2);background:#fff;border-radius:10px;padding:12px 14px;text-align:left;cursor:pointer}
   .card-opt b{display:block;margin-bottom:3px}
   .card-opt span{color:var(--muted);font-size:14px}
+  .sched-hint{margin:0 0 10px;color:var(--muted);font-size:14px}
+  .sched-card{position:relative;display:flex}
+  .sched-card .card-opt{width:100%;padding-right:38px}
+  .sched-svg{display:block;width:150px;height:60px;margin:8px 0 6px}
+  .sched-svg .bd,.sched-legend .bd{fill:var(--accent);background:var(--accent)}
+  .sched-svg .bi,.sched-legend .bi{fill:#b9c7ee;background:#b9c7ee}
+  .sched-legend{margin:8px 0 0;color:var(--muted);font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .sched-legend .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-left:6px}
+  .sched-legend .sw:first-child{margin-left:0}
+  .sched-card .info{position:absolute;top:6px;right:6px;width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:17px;line-height:1;cursor:pointer}
+  .sched-card .info:hover,.sched-card .info:focus-visible,.sched-card.tip-on .info{color:var(--accent);background:var(--soft)}
+  .sched-card .tip{display:none;position:absolute;z-index:5;top:40px;left:8px;right:8px;background:#1f2533;color:#fff;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.45;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+  .sched-card .info:hover + .tip,.sched-card .info:focus-visible + .tip,.sched-card.tip-on .tip{display:block}
   .card-opt.on{border-color:var(--accent);background:var(--soft);box-shadow:inset 0 0 0 1px var(--accent)}
   .item.need .chip:not(.on),.item.need .card-opt:not(.on){border-color:var(--bad)}
   .total{margin-top:8px;font-size:15px;font-variant-numeric:tabular-nums}
@@ -852,7 +865,14 @@ const OPT = {
   ANALOG_EXP: { 'Есть аналоги с фактической экономикой': ['Уже работает такой же наш объект — есть фактические цифры'], 'Есть смежный опыт': ['Есть опыт в похожем бизнесе'], 'Ограниченный опыт': ['Опыт небольшой'], 'Нет релевантного опыта': ['Такого опыта нет'] },
   EQ_MODE: { 'Вместе с траншами': ['Частями — вместе с каждой частью финансирования'], 'Всё в месяц 1': ['Всё сразу в первый месяц'] },
   REV_MODE: { [V_MONTHLY]: ['Есть помесячный план', 'Загрузите выручку и расходы по месяцам из Excel'], 'Формула': ['Рассчитать по среднему чеку', 'Средний чек × количество продаж'] },
-  SCHED_TYPE: { 'Аннуитет': ['Равными платежами', 'Каждый месяц одна и та же сумма'], 'Равные платежи по телу': ['Долг равными частями + проценты', 'Платёж уменьшается со временем'], [V_CUSTOM]: ['Свой график', 'Сами укажете месяцы и суммы'] },
+  SCHED_TYPE: {
+    'Аннуитет': ['Равными платежами', 'Каждый месяц одна сумма. В начале в ней больше процентов, к концу — больше долга',
+      'Платёж одинаковый весь срок, поэтому его легко планировать. Проценты начисляются на остаток долга: пока долг большой, в платеже больше процентов, к концу срока почти весь платёж идёт в погашение долга.'],
+    'Равные платежи по телу': ['Долг равными частями + проценты', 'Самые большие платежи в начале, дальше меньше',
+      'Каждый месяц гасится одна и та же часть долга, а проценты начисляются на оставшийся долг. Поэтому первые платежи самые большие и с каждым месяцем уменьшаются.'],
+    [V_CUSTOM]: ['Свой график', 'Вы сами указываете, когда и сколько долга гасить. Проценты платятся ежемесячно',
+      'Подходит, если деньги приходят неравномерно — например, сезонно или крупными суммами. Месяцы и суммы погашения вы укажете в таблице ниже, в сумме они равны сумме финансирования.'],
+  },
 };
 const YESNO = ['Да', 'Нет'];
 const CHOICE_FALLBACK = { OVERDUE: YESNO, FNS_BLOCK: YESNO }; // в шаблоне у этих полей нет списка
@@ -910,7 +930,7 @@ const STEPS = [
     F('SERV_M'),
     { type: 'toggle', id: 'io', key: 'io', q: 'Нужен ли период, когда вы платите только проценты?', codes: ['IO_M'], sub: 'IO_M' },
     { type: 'accr', id: 'accr', codes: ['ACCR_M'] },
-    F('SCHED_TYPE', { view: 'cards' }),
+    F('SCHED_TYPE', { view: 'sched' }),
     { type: 'sched', id: 'sched', codes: [], show: () => val('SCHED_TYPE') === V_CUSTOM },
     F('CONTROL_ACC'), F('ENSURE'),
   ] },
@@ -1137,8 +1157,31 @@ const fmtPct = s => s === 0 ? '0' : (s * 100).toLocaleString('ru-RU', { minimumF
 function shareText(key) { const s = numv(val(shareKeyCode(key))); return !shareKeyBase(key) || s === null ? '—' : fmtPct(s); }
 const shareOut = (key, label) => `<input type="text" class="share" readonly tabindex="-1" data-share="${esc(key)}" value="${esc(shareText(key))}" aria-label="${esc(label)}: доля, %"><span class="unit">%</span>`;
 const baseHint = (g, txt) => `<p class="ex base-hint" data-basehint="${g}">${esc(txt)}</p>`;
+/* Схема платежей для карточек «Как удобнее возвращать долг»: столбики по месяцам, без цифр.
+   Тёмная часть столбика — погашение долга, светлая — проценты. Только картинка, к расчётам модели отношения не имеет. */
+function schedSvg(opt) {
+  const n = 12, r = 0.045, parts = opt === 'Аннуитет' ? null : opt === 'Равные платежи по телу' ? Array(n).fill(1 / n)
+    : [0, 0, 0.06, 0, 0.14, 0, 0, 0.24, 0, 0.1, 0, 0.46];
+  const pay = r / (1 - Math.pow(1 + r, -n)); let bal = 1; const bars = [];
+  for (let k = 0; k < n; k++) { const i = bal * r, d = parts ? parts[k] : pay - i; bars.push([d, i]); bal -= d; }
+  const max = Math.max(...bars.map(([d, i]) => d + i)), H = 44, w = 7;
+  return `<svg class="sched-svg" viewBox="0 0 120 48" aria-hidden="true" focusable="false">${bars.map(([d, i], k) => {
+    const x = 1 + k * 10, hd = d / max * H, hi = i / max * H;
+    return `<rect class="bi" x="${x}" y="${(48 - hd - hi).toFixed(2)}" width="${w}" height="${hi.toFixed(2)}" rx="1"/>${hd > 0 ? `<rect class="bd" x="${x}" y="${(48 - hd).toFixed(2)}" width="${w}" height="${hd.toFixed(2)}"/>` : ''}`; }).join('')}</svg>`;
+}
+function schedCardsHtml(code) {
+  const v = S.values[code];
+  return `<p class="sched-hint">Если не знаете, что выбрать, — выберите «Равными платежами», это самый частый вариант.</p>
+    <div class="cards" role="radiogroup">${fieldOptions(code).map((o, n) => { const l = (OPT[code] || {})[o] || [o];
+      return `<div class="sched-card"><button type="button" class="card-opt${v === o ? ' on' : ''}" role="radio" aria-checked="${v === o}" data-f="${code}" data-opt="${esc(o)}">
+        <b>${esc(l[0])}</b>${schedSvg(o)}${l[1] ? `<span>${esc(l[1])}</span>` : ''}</button>
+        ${l[2] ? `<button type="button" class="info" data-tip aria-expanded="false" aria-controls="tip_${n}" aria-label="Подробнее: ${esc(l[0])}">ⓘ</button>
+        <div class="tip" id="tip_${n}" role="tooltip">${esc(l[2])}</div>` : ''}</div>`; }).join('')}</div>
+    <p class="sched-legend"><i class="sw bd"></i>погашение долга <i class="sw bi"></i>проценты</p>`;
+}
 function choiceHtml(code, view) {
   const v = S.values[code], opts = fieldOptions(code);
+  if (view === 'sched') return schedCardsHtml(code);
   if (view === 'cards') return `<div class="cards" role="radiogroup">${opts.map(o => { const l = (OPT[code] || {})[o] || [o];
     return `<button type="button" class="card-opt${v === o ? ' on' : ''}" role="radio" aria-checked="${v === o}" data-f="${code}" data-opt="${esc(o)}"><b>${esc(l[0])}</b>${l[1] ? `<span>${esc(l[1])}</span>` : ''}</button>`; }).join('')}</div>`;
   return `<div class="chips" role="radiogroup" ${view === 'list' ? 'style="flex-direction:column;align-items:flex-start"' : ''}>${opts.map(o =>
@@ -1467,7 +1510,11 @@ function rerenderKeepFocus() { // после перерисовки вернут
 }
 document.addEventListener('click', e => {
   if (!SCHEMA) return;
-  const b = e.target.closest('button'); if (!b) return;
+  const b = e.target.closest('button');
+  // ⓘ у карточек графика: нажатие открывает и закрывает подсказку (на телефоне нет наведения), нажатие мимо — закрывает
+  document.querySelectorAll('.sched-card.tip-on').forEach(c => { if (!b || !c.contains(b) || !b.dataset.tip) { c.classList.remove('tip-on'); c.querySelector('.info').setAttribute('aria-expanded', 'false'); } });
+  if (!b) return;
+  if (b.dataset.tip !== undefined) { const c = b.closest('.sched-card'), on = c.classList.toggle('tip-on'); b.setAttribute('aria-expanded', String(on)); return; }
   const u = U(), item = b.closest('[data-item]');
   const act = (fn, post) => { fn(); if (item) TOUCHED.add(item.dataset.item); applyRules(); if (post) post(); store.save(); rerenderKeepScroll(); };
   if (b.dataset.goto !== undefined) { const i = +b.dataset.goto; if (i <= S.maxStep) { S.step = i; store.save(); renderStep(); window.scrollTo({ top: 0 }); } return; }
