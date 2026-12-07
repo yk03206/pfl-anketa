@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Анкета заявителя — Проектное финансирование Light</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js" integrity="sha512-dlPw+ytv/6JyepmelABrgeYgHI0O+frEwgfnPdXDTOIZz+eDgfW07QXG02/O8COfivBdGNINy+Vex+lYmJ5rxw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style>
   :root{
     --bg:#f4f5f7; --card:#fff; --ink:#1c2230; --muted:#5b6474; --line:#dde1e7; --line2:#c9cfd8;
@@ -1320,7 +1320,8 @@ function renderFinal(card) {
     <div class="inrow"><button class="btn primary" type="button" id="btnSend" ${ok && !errs.length ? '' : 'disabled'}>Отправить анкету менеджеру</button>
       <button class="btn" type="button" id="btnExport" ${ok && !errs.length ? '' : 'disabled'}>Скачать анкету (.xlsx)</button></div>
     <p class="note hidden" id="sendNote" role="status" style="margin-top:12px"></p>
-    <p class="note" style="margin-top:16px">Анкета уйдёт ${managerEmails().length > 1 ? 'на адреса' : 'на адрес'} ${esc(managerEmail())}. Подтверждающие документы отправьте менеджеру отдельно.</p>`;
+    <p class="note" style="margin-top:16px">Анкета уйдёт ${managerEmails().length > 1 ? 'на адреса' : 'на адрес'} ${esc(managerEmail())}. Подтверждающие документы отправьте менеджеру отдельно.</p>
+    <p class="note" style="margin-top:8px">Если заполняли анкету на чужом или общем компьютере — после отправки нажмите «Очистить».</p>`;
   $('#btnExport').onclick = () => doExport(false);
   $('#btnSend').onclick = () => doSend();
   if (ok && !errs.length) prepareSendFile();
