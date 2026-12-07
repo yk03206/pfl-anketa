@@ -1365,12 +1365,17 @@ function renderFinal(card) {
     <h3>Скачать или отправить анкету</h3>
     ${ok && !errs.length ? '' : '<p class="note bad">В анкете есть незаполненные ответы или ошибки. Вернитесь к отмеченному шагу. Чтобы продолжить позже, сохраните черновик кнопкой вверху.</p>'}
     <div class="inrow"><button class="btn primary" type="button" id="btnSend" ${ok && !errs.length ? '' : 'disabled'}>Отправить анкету менеджеру</button>
+      ${isMobile() || shareSupported() ? `<button class="btn" type="button" id="btnSendAlt" ${ok && !errs.length ? '' : 'disabled'}>${isMobile() ? 'Открыть письмо с темой' : 'Поделиться файлом'}</button>` : ''}
       <button class="btn" type="button" id="btnExport" ${ok && !errs.length ? '' : 'disabled'}>Скачать анкету (.xlsx)</button></div>
-    <p class="note hidden" id="sendNote" role="status" style="margin-top:12px"></p>
+    ${ok && !errs.length ? `<p class="subj" style="margin-top:12px">Тема письма: <b id="sendSubj">${esc(sendTexts().subject)}</b>
+      <button class="btn small" type="button" id="btnCopySubj">Скопировать тему</button></p>` : ''}
+    <div class="note hidden" id="sendNote" role="status" style="margin-top:12px"></div>
     <p class="note" style="margin-top:16px">Анкета уйдёт ${managerEmails().length > 1 ? 'на адреса' : 'на адрес'} ${esc(managerEmail())}. Подтверждающие документы отправьте менеджеру отдельно.</p>
     <p class="note" style="margin-top:8px">Если заполняли анкету на чужом или общем компьютере — после отправки нажмите «Очистить».</p>`;
   $('#btnExport').onclick = () => doExport(false);
-  $('#btnSend').onclick = () => doSend();
+  $('#btnSend').onclick = () => doSend(isMobile() ? 'share' : 'mail');
+  if ($('#btnSendAlt')) $('#btnSendAlt').onclick = () => doSend(isMobile() ? 'mail' : 'share');
+  if ($('#btnCopySubj')) $('#btnCopySubj').onclick = () => copySubject();
   if (ok && !errs.length) prepareSendFile();
 }
 
@@ -1597,10 +1602,31 @@ function managerEmails() {
 const managerEmail = () => managerEmails().join(', ');
 function sendTexts() {
   const name = String(val('EMIT_NAME') || '').trim(), inn = String(val('EMIT_INN') || '').trim();
+  const subject = `Анкета ПФЛ — ${name}, ИНН ${inn}`;
+  // Тема — ещё и первой строкой текста: почта не всегда подставляет тему сама.
   return {
-    subject: `Анкета ПФЛ — ${name}, ИНН ${inn}`,
-    body: `Добрый день! Направляем анкету по проекту ${String(val('PRJ_NAME') || '').trim()}. Подтверждающие документы отправим отдельно. Контакт: ${String(val('KONTAKT') || '').trim()}`,
+    subject,
+    body: `${subject}\n\nДобрый день! Направляем анкету по проекту ${String(val('PRJ_NAME') || '').trim()}. Подтверждающие документы отправим отдельно. Контакт: ${String(val('KONTAKT') || '').trim()}`,
   };
+}
+/* Телефон или планшет: там отправляем через «Поделиться», на компьютере — письмом. */
+function isMobile() {
+  const n = navigator, ua = n.userAgent || '';
+  if (n.userAgentData && typeof n.userAgentData.mobile === 'boolean' && n.userAgentData.mobile) return true;
+  return /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(ua) || (/Macintosh/.test(ua) && n.maxTouchPoints > 1);
+}
+const shareSupported = () => !!(navigator.share && navigator.canShare);
+function mailtoHref() {
+  const t = sendTexts();
+  return `mailto:${managerEmails().map(x => encodeURIComponent(x).replace(/%40/g, '@')).join(',')}?subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(t.body)}`;
+}
+function openMail() { location.href = mailtoHref(); }
+async function copySubject() {
+  const text = sendTexts().subject;
+  try { await navigator.clipboard.writeText(text); toast('Тема скопирована'); return; } catch (e) { /* запасной способ ниже */ }
+  const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } ta.remove();
+  toast(ok ? 'Тема скопирована' : 'Не получилось скопировать — выделите тему и скопируйте вручную');
 }
 /* Файл собираем заранее, при открытии итогового экрана: телефоны открывают меню «Поделиться»
    только сразу после нажатия, долгая сборка файла между нажатием и вызовом им мешает. */
@@ -1615,21 +1641,28 @@ function prepareSendFile() {
   return p;
 }
 function sendNote(html) { const n = $('#sendNote'); if (!n) return; n.innerHTML = html; n.classList.remove('hidden'); }
-async function doSend() {
+async function doSend(way) {
   if (!(allStepsOk() && !validateAll().some(x => x.level === 'error'))) { toast('Сначала заполните все шаги и исправьте ошибки'); return; }
   const to = managerEmail(), t = sendTexts();
   let file;
   try { file = (SEND_FILE && SEND_FILE.sig === sendSig() && SEND_FILE.file) || await prepareSendFile(); }
   catch (e) { console.error(e); toast('Не удалось сформировать файл: ' + e.message); return; }
-  let canShare = false; try { canShare = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] })); } catch (e) { canShare = false; }
-  if (canShare) {
-    try { await navigator.share({ files: [file], title: t.subject, text: t.body }); sendNote(`Если письмо не ушло, отправьте файл «${esc(file.name)}» на ${esc(to)}.`); return; }
-    catch (e) { if (e && e.name === 'AbortError') return; /* иначе — запасной путь: файл + почта */ }
+  if (way === 'share') {
+    let can = false; try { can = !!(shareSupported() && navigator.canShare({ files: [file] })); } catch (e) { can = false; }
+    if (can) {
+      try {
+        await navigator.share({ files: [file], title: t.subject, text: t.body });
+        sendNote(`Если письмо не ушло, отправьте файл «${esc(file.name)}» на ${esc(to)}. Тема письма: «${esc(t.subject)}».`);
+        return;
+      } catch (e) { if (e && e.name === 'AbortError') return; /* иначе — письмом */ }
+    }
   }
   saveFile(file, file.name);
-  const mail = `mailto:${managerEmails().map(x => encodeURIComponent(x).replace(/%40/g, '@')).join(',')}?subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(t.body)}`;
-  setTimeout(() => { location.href = mail; }, 300);
-  sendNote(`Файл сохранён в папку «Загрузки» — приложите его к письму. Если почта не открылась, отправьте файл на <a href="${esc(mail)}">${esc(to)}</a>.`);
+  setTimeout(openMail, 300);
+  sendNote(`Файл «${esc(file.name)}» сохранён в «Загрузки» — ${isMobile() ? 'приложите его к письму' : 'перетащите его в письмо'}.
+    <div class="inrow" style="margin-top:8px"><button class="btn small" type="button" id="btnMailAgain">Показать ещё раз письмо</button></div>
+    <span class="muted">Письмо уходит на ${esc(to)}.</span>`);
+  $('#btnMailAgain').onclick = openMail;
 }
 async function doExport(draft) {
   if (!draft && !(allStepsOk() && !validateAll().some(x => x.level === 'error'))) { toast('Сначала заполните все шаги и исправьте ошибки'); return; }
