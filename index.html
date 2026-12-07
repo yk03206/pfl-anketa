@@ -1171,7 +1171,7 @@ function schedSvg(opt) {
 }
 function schedCardsHtml(code) {
   const v = S.values[code];
-  return `<p class="sched-hint">Если не знаете, что выбрать, — выберите «Равными платежами», это самый частый вариант.</p>
+  return `<p class="sched-hint">Выберите вариант — его можно будет обсудить с менеджером.</p>
     <div class="cards" role="radiogroup">${fieldOptions(code).map((o, n) => { const l = (OPT[code] || {})[o] || [o];
       return `<div class="sched-card"><button type="button" class="card-opt${v === o ? ' on' : ''}" role="radio" aria-checked="${v === o}" data-f="${code}" data-opt="${esc(o)}">
         <b>${esc(l[0])}</b>${schedSvg(o)}${l[1] ? `<span>${esc(l[1])}</span>` : ''}</button>
