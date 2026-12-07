@@ -167,6 +167,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   .sum-step dd{margin:0;overflow-wrap:anywhere}
   .note{background:var(--soft);border-radius:8px;padding:12px 14px}
   .note.bad{background:var(--bad-bg);color:var(--bad)}
+  .send-note{border:2px solid var(--accent);padding:16px 18px}
+  .send-big{font-size:18px;font-weight:600;margin:0;line-height:1.35}
   .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1c2230;color:#fff;padding:10px 16px;border-radius:8px;z-index:50;font-size:15px;max-width:90vw}
   @media (max-width:820px){
     .layout{grid-template-columns:minmax(0,1fr)}
@@ -1364,18 +1366,15 @@ function renderFinal(card) {
     <details class="docs" open><summary>Какие документы понадобятся</summary><ul>${docs.map(d => `<li>${esc(d)}</li>`).join('') || '<li class="muted">—</li>'}</ul></details>
     <h3>Скачать или отправить анкету</h3>
     ${ok && !errs.length ? '' : '<p class="note bad">В анкете есть незаполненные ответы или ошибки. Вернитесь к отмеченному шагу. Чтобы продолжить позже, сохраните черновик кнопкой вверху.</p>'}
-    <div class="inrow"><button class="btn primary" type="button" id="btnSend" ${ok && !errs.length ? '' : 'disabled'}>Отправить анкету менеджеру</button>
-      ${isMobile() || shareSupported() ? `<button class="btn" type="button" id="btnSendAlt" ${ok && !errs.length ? '' : 'disabled'}>${isMobile() ? 'Открыть письмо с темой' : 'Поделиться файлом'}</button>` : ''}
+    <div class="inrow"><button class="btn primary" type="button" id="btnSend" ${ok && !errs.length ? '' : 'disabled'}>Отправить анкету с файлом</button>
+      <button class="btn" type="button" id="btnSendAlt" ${ok && !errs.length ? '' : 'disabled'}>Открыть письмо с темой</button>
       <button class="btn" type="button" id="btnExport" ${ok && !errs.length ? '' : 'disabled'}>Скачать анкету (.xlsx)</button></div>
-    ${ok && !errs.length ? `<p class="subj" style="margin-top:12px">Тема письма: <b id="sendSubj">${esc(sendTexts().subject)}</b>
-      <button class="btn small" type="button" id="btnCopySubj">Скопировать тему</button></p>` : ''}
-    <div class="note hidden" id="sendNote" role="status" style="margin-top:12px"></div>
+    <div class="note send-note hidden" id="sendNote" role="status" style="margin-top:12px"></div>
     <p class="note" style="margin-top:16px">Анкета уйдёт ${managerEmails().length > 1 ? 'на адреса' : 'на адрес'} ${esc(managerEmail())}. Подтверждающие документы отправьте менеджеру отдельно.</p>
     <p class="note" style="margin-top:8px">Если заполняли анкету на чужом или общем компьютере — после отправки нажмите «Очистить».</p>`;
   $('#btnExport').onclick = () => doExport(false);
-  $('#btnSend').onclick = () => doSend(isMobile() ? 'share' : 'mail');
-  if ($('#btnSendAlt')) $('#btnSendAlt').onclick = () => doSend(isMobile() ? 'mail' : 'share');
-  if ($('#btnCopySubj')) $('#btnCopySubj').onclick = () => copySubject();
+  $('#btnSend').onclick = () => doSend('share');
+  $('#btnSendAlt').onclick = () => doSend('mail');
   if (ok && !errs.length) prepareSendFile();
 }
 
@@ -1609,7 +1608,7 @@ function sendTexts() {
     body: `${subject}\n\nДобрый день! Направляем анкету по проекту ${String(val('PRJ_NAME') || '').trim()}. Подтверждающие документы отправим отдельно. Контакт: ${String(val('KONTAKT') || '').trim()}`,
   };
 }
-/* Телефон или планшет: там отправляем через «Поделиться», на компьютере — письмом. */
+/* Телефон или планшет (iPad в Safari выдаёт себя за Mac): там файл приложить к письму, а не перетащить. */
 function isMobile() {
   const n = navigator, ua = n.userAgent || '';
   if (n.userAgentData && typeof n.userAgentData.mobile === 'boolean' && n.userAgentData.mobile) return true;
@@ -1657,11 +1656,15 @@ async function doSend(way) {
       } catch (e) { if (e && e.name === 'AbortError') return; /* иначе — письмом */ }
     }
   }
+  // «Поделиться» с файлами недоступен (или не сработал) — сразу второй способ: файл в «Загрузки» + письмо с темой.
   saveFile(file, file.name);
   setTimeout(openMail, 300);
-  sendNote(`Файл «${esc(file.name)}» сохранён в «Загрузки» — ${isMobile() ? 'приложите его к письму' : 'перетащите его в письмо'}.
-    <div class="inrow" style="margin-top:8px"><button class="btn small" type="button" id="btnMailAgain">Показать ещё раз письмо</button></div>
-    <span class="muted">Письмо уходит на ${esc(to)}.</span>`);
+  sendNote(`<p class="send-big">Файл «${esc(file.name)}» в папке «Загрузки» — ${isMobile() ? 'приложите его к письму' : 'перетащите его в письмо'}</p>
+    <p style="margin:8px 0 0">Тема письма: <b>${esc(t.subject)}</b></p>
+    <div class="inrow" style="margin-top:10px"><button class="btn small" type="button" id="btnCopySubj">Скопировать тему</button>
+      <button class="btn small" type="button" id="btnMailAgain">Показать ещё раз письмо</button></div>
+    <p class="muted" style="margin:8px 0 0">Письмо уходит на ${esc(to)}.</p>`);
+  $('#btnCopySubj').onclick = copySubject;
   $('#btnMailAgain').onclick = openMail;
 }
 async function doExport(draft) {
