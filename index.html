@@ -1,0 +1,1673 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Анкета заявителя — Проектное финансирование Light</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f5f7; --card:#fff; --ink:#1c2230; --muted:#5b6474; --line:#dde1e7; --line2:#c9cfd8;
+    --accent:#2b56c9; --accent-ink:#fff; --soft:#edf1fb;
+    --ok:#1d7f48; --ok-bg:#e7f5ed; --warn:#9a5b00; --warn-bg:#fff4e0; --bad:#b8322a; --bad-bg:#fdecea;
+    --r:10px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  button,input,select,textarea{font:inherit;color:inherit}
+  .wrap{max-width:1080px;margin:0 auto;padding:16px}
+  header.top{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+  header.top .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
+  header.top h1{font-size:17px;margin:0;flex:1 1 260px}
+  header.top .tools{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{border:1px solid var(--line2);background:var(--card);border-radius:8px;padding:9px 14px;cursor:pointer;white-space:nowrap}
+  .btn:hover{border-color:#aab2bf}
+  .btn:focus-visible,.chip:focus-visible,.card-opt:focus-visible,nav.steps button:focus-visible{outline:2px solid #8fa8ec;outline-offset:2px}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .btn.primary:hover{filter:brightness(1.07)}
+  .btn.primary[aria-disabled=true]{background:#9fb0db;border-color:#9fb0db;cursor:not-allowed}
+  .btn.small{padding:6px 10px;font-size:14px}
+  .btn.link{border:none;background:none;color:var(--accent);padding:4px 0;text-decoration:underline}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px;margin:16px 0}
+  h2{font-size:22px;margin:0 0 6px;text-wrap:balance}
+  h3{font-size:17px;margin:24px 0 8px}
+  .lead{color:var(--muted);margin:0 0 8px;max-width:68ch}
+  .muted{color:var(--muted)}
+  .hidden{display:none!important}
+  /* вопросы */
+  .item{padding:16px 0;border-top:1px solid var(--line)}
+  .item:first-of-type{border-top:none}
+  .item > .q{display:block;font-weight:600;margin-bottom:8px;max-width:70ch}
+  .item .opt-tag{font-weight:400;color:var(--muted);font-size:14px;margin-left:6px}
+  .sub{margin-top:14px;padding-left:14px;border-left:3px solid var(--soft)}
+  .sub > .q{display:block;font-weight:600;margin-bottom:8px}
+  .inrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  input[type=text],textarea,select{border:1px solid var(--line2);border-radius:8px;padding:9px 11px;background:#fff;width:100%;max-width:520px}
+  input.numin{max-width:180px;text-align:right;font-variant-numeric:tabular-nums}
+  textarea{resize:vertical;min-height:42px}
+  input:focus,textarea:focus,select:focus{outline:2px solid #9db4f0;border-color:var(--accent)}
+  .unit{color:var(--muted);font-size:15px}
+  .ex{color:var(--muted);font-size:14px;margin-top:6px}
+  .msgs{display:grid;gap:4px;margin-top:6px}
+  .msgs:empty{display:none}
+  .m-err{color:var(--bad);font-size:14px}
+  .m-warn{color:var(--warn);background:var(--warn-bg);border-radius:6px;padding:5px 10px;font-size:14px}
+  .invalid{border-color:var(--bad)!important;background:var(--bad-bg)!important}
+  .warned{border-color:var(--warn)!important;background:var(--warn-bg)!important}
+  .item.need > .q{color:var(--bad)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line2);background:#fff;border-radius:8px;padding:8px 13px;cursor:pointer}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;max-width:760px}
+  .card-opt{border:1px solid var(--line2);background:#fff;border-radius:10px;padding:12px 14px;text-align:left;cursor:pointer}
+  .card-opt b{display:block;margin-bottom:3px}
+  .card-opt span{color:var(--muted);font-size:14px}
+  .card-opt.on{border-color:var(--accent);background:var(--soft);box-shadow:inset 0 0 0 1px var(--accent)}
+  .item.need .chip:not(.on),.item.need .card-opt:not(.on){border-color:var(--bad)}
+  .total{margin-top:8px;font-size:15px;font-variant-numeric:tabular-nums}
+  .total b{font-weight:600}
+  /* строки ввода (статьи, оплаты, части) */
+  .rows{display:grid;gap:8px;max-width:640px}
+  .row{display:grid;grid-template-columns:minmax(0,1fr) 140px auto;gap:8px;align-items:center}
+  .row.m{grid-template-columns:110px 140px auto 84px auto}
+  .row.m.tr{grid-template-columns:70px 110px 130px auto 84px auto}
+  input.share{max-width:84px;text-align:right;background:#eef0f4;color:#4a5262;border-color:var(--line);font-variant-numeric:tabular-nums;padding-left:6px;padding-right:8px}
+  .inrow input.share{width:84px}
+  input.numin:disabled{background:#eef0f4;cursor:not-allowed}
+  .total.off{color:var(--bad);background:var(--bad-bg);border-radius:6px;padding:4px 8px;display:inline-block}
+  .row .lbl{color:var(--muted);font-size:15px}
+  .row input.numin{max-width:none}
+  .ramp{display:grid;grid-template-columns:repeat(6,minmax(64px,1fr));gap:8px;max-width:640px;margin-top:10px}
+  .ramp label,.seas label{font-size:13px;color:var(--muted);display:block;margin-bottom:3px}
+  .ramp input,.seas input{max-width:none!important}
+  .seas{display:grid;grid-template-columns:repeat(6,minmax(64px,1fr));gap:8px;max-width:640px;margin-top:10px}
+  /* шаги */
+  .layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:18px;align-items:start}
+  .layout > div{min-width:0}
+  nav.steps{position:sticky;top:76px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px;margin-top:16px}
+  nav.steps ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+  nav.steps button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:none;background:none;padding:9px 10px;border-radius:7px;cursor:pointer;font-size:15px}
+  nav.steps button:hover:not(:disabled){background:#f2f4f7}
+  nav.steps button:disabled{color:#a3aab6;cursor:default}
+  nav.steps button.cur{background:var(--soft);color:var(--accent);font-weight:600}
+  nav.steps .dot{flex:0 0 22px;height:22px;border-radius:50%;border:1px solid currentColor;display:grid;place-items:center;font-size:12px}
+  nav.steps button.done .dot{background:var(--ok);border-color:var(--ok);color:#fff}
+  nav.steps button.fix .dot{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:700}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .sum-step.flash{background:var(--soft);transition:background .6s;border-radius:8px}
+  .fixnote{margin:8px 0 4px}
+  .navbtns{display:flex;justify-content:space-between;gap:10px;margin-top:20px;flex-wrap:wrap}
+  details.docs{margin-top:18px;border:1px solid var(--line);border-radius:8px;padding:10px 14px;background:#fafbfc}
+  details.docs summary{cursor:pointer;font-weight:600}
+  details.docs ul{margin:8px 0 2px;padding-left:20px}
+  /* таблицы */
+  .tbl-wrap{overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:8px;margin-top:10px;max-width:720px}
+  table.grid{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+  table.grid th{position:sticky;top:0;background:#f2f4f7;z-index:1;font-weight:600;text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:bottom}
+  table.grid td{border-bottom:1px solid #eef0f3;padding:2px 6px}
+  table.grid td.m{color:var(--muted);text-align:right;width:70px;white-space:nowrap}
+  table.grid input{width:100%;min-width:90px;border:1px solid transparent;border-radius:5px;padding:6px 7px;text-align:right;background:transparent}
+  table.grid input:hover{border-color:#d5dae2}
+  table.grid input:focus{background:#fff;border-color:var(--accent);outline:none}
+  table.grid tfoot td{font-weight:600;background:#f7f8fa;padding:7px 8px;text-align:right;position:sticky;bottom:0}
+  /* итог */
+  .sum-step{border-top:1px solid var(--line);padding:14px 0}
+  .sum-step h3{margin:0;display:flex;justify-content:space-between;gap:10px;align-items:center}
+  .sum-step dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 16px;margin:10px 0 0;font-size:15px}
+  .sum-step dt{color:var(--muted)}
+  .sum-step dd{margin:0;overflow-wrap:anywhere}
+  .note{background:var(--soft);border-radius:8px;padding:12px 14px}
+  .note.bad{background:var(--bad-bg);color:var(--bad)}
+  .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1c2230;color:#fff;padding:10px 16px;border-radius:8px;z-index:50;font-size:15px;max-width:90vw}
+  @media (max-width:820px){
+    .layout{grid-template-columns:minmax(0,1fr)}
+    header.top{position:static}
+    header.top .tools .btn{padding:5px 9px;font-size:13px}
+    .wrap{padding:10px}
+    nav.steps{position:static;margin-top:10px;overflow-x:auto}
+    nav.steps ol{display:flex;gap:4px}
+    nav.steps button{white-space:nowrap;font-size:14px;padding:7px 9px}
+    .card{padding:16px}
+    header.top h1{font-size:15px}
+    .row{grid-template-columns:minmax(0,1fr) 110px auto}
+    .row.m{grid-template-columns:64px minmax(0,1fr) auto 70px auto}
+    .row.m.tr{grid-template-columns:auto 52px minmax(0,1fr) 62px auto;gap:6px}
+    .row .lbl{white-space:nowrap}
+    .row.m.tr > .unit:not(:last-child){display:none}
+    input.share{max-width:70px;padding-left:4px;padding-right:6px}
+    .ramp,.seas{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .sum-step dl{grid-template-columns:minmax(0,1fr)}
+    .sum-step dd{margin-bottom:6px}
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Анкета заявителя · Проектное финансирование Light</h1>
+    <div class="tools">
+      <button class="btn small" id="btnOpenFile" type="button">Открыть сохранённую анкету</button>
+      <button class="btn small" id="btnDraft" type="button">Сохранить черновик (.xlsx)</button>
+      <button class="btn small" id="btnClear" type="button">Очистить</button>
+      <input type="file" id="fileInput" accept=".xlsx" class="hidden">
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="loading" class="card">Загружаем анкету…</div>
+  <div class="layout hidden" id="app">
+    <nav class="steps" aria-label="Шаги анкеты"><ol id="stepNav"></ol></nav>
+    <div>
+      <section class="card" id="stepCard" aria-live="polite"></section>
+      <div class="navbtns" id="navBtns">
+        <button class="btn" type="button" id="btnPrev">Назад</button>
+        <button class="btn primary" type="button" id="btnNext">Далее</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+/* =====================================================================
+   Анкета заявителя «Проектное финансирование Light».
+   Работает в браузере, данные никуда не отправляются; черновик — в localStorage.
+   ===================================================================== */
+
+/* Настройки формы. */
+const CONFIG = {
+  // План по месяцам (шаг 5): строк = готовность + выход на план + срок финансирования + PLAN_TAIL_M, не больше 72.
+  // Срок финансирования спрашиваем на шаге 6; пока он не указан, берём это значение, мес.
+  PLAN_DEFAULT_SERV_M: 60,
+  PLAN_TAIL_M: 6,               // прогноз ещё на полгода после конца срока
+  // Шаблоны выхода на план (шаг 5), % плановой выручки в месяцы 1–6 после запуска. Клиент видит и может поправить.
+  RAMP_PRESETS: {
+    fast:   { label: 'Быстро',   v: [60, 85, 100, 100, 100, 100] },
+    medium: { label: 'Средне',   v: [40, 60, 75, 90, 100, 100] },
+    slow:   { label: 'Медленно', v: [25, 40, 55, 70, 85, 100] },
+  },
+  START_MONTHS_AHEAD: 24,       // в выборе месяца начала финансирования — столько месяцев вперёд
+  TRANCHES_MAX: 6,              // частей получения денег не больше; минимум берётся из формул столбца G шаблона
+  CPX_MONTHS_MAX: 9,            // месяцев в графике оплат бюджета (строки CPX_M1–CPX_M9 шаблона)
+  DEBT_ROWS_STEP: 12,           // кнопка «Показать ещё» в таблице платежей по другим кредитам
+  // Кому уходит анкета по кнопке «Отправить анкету менеджеру». Ссылка с ?m=адрес подставляет другой адрес.
+  MANAGER_EMAIL: 'manager@example.com',
+};
+
+/* Проверка ввода. Только корректность данных; никаких порогов продукта.
+   Ошибка не пускает дальше, подсказка (предупреждение) — нет. */
+const VALIDATION = {
+  MLN_MIN: 0, MLN_MAX: 10000,   // суммы в млн ₽
+  MLN_WARN_ABOVE: 1000,         // больше — подсказка «суммы в миллионах»
+  NEGATIVE_ALLOWED: ['EMIT_OP_PROFIT', 'EMIT_EBITDA', 'SPON_OP_PROFIT', 'SPON_EBITDA'], // где допустим минус
+  RUB_WARN_BELOW: 10,           // средний чек меньше — подсказка «в рублях»
+  PCT_MIN: 0, PCT_MAX: 100,     // проценты вводятся в %, в файл пишутся долей
+  PCT_WARN_FRACTION_BELOW: 1,   // ввели 0 < x < 1 — подсказка «укажите в процентах»
+  VAR_SHARE_CODE: 'VAR_SHARE', VAR_SHARE_WARN_ABOVE: 0.9,
+  YEARS_MAX: 100,
+  CAL_MONTH_MIN: 1, CAL_MONTH_MAX: 12,
+  SHARE_EPS: 0.0001,            // сумма долей = 100% (как в проверке листа «Анкета»)
+  SEAS_EPS: 0.01,               // среднее сезонности = 1,0
+  MONEY_EPS: 0.001,             // суммы графика погашения
+  EPS: 1e-9,
+  INN_CHECKSUM: true,
+  OKVED_RE: /^\d{2}\.\d{2}(\.\d{1,2})?$/, // 00.00 или 00.00.0 (00.00.00 тоже есть в ОКВЭД 2)
+  PHONE_DIGITS_MIN: 10, PHONE_DIGITS_MAX: 11,
+  EMAIL_RE: /^[^\s@,;]+@[^\s@,;]+\.[a-zа-яё]{2,}$/i,
+  // тип числового поля — по единице измерения в столбце D шаблона
+  UNITS: { mln: /^млн ₽/, rub: /^₽$/, calMonth: /^1[–-]12$/, months: /^мес\.$/, years: /^лет$/, days: /^дн\.$/, count: /^шт\.$/ },
+};
+
+/* Раскладка Excel-анкеты. Должна совпадать с pfl_import.py. */
+const LAYOUT = {
+  sheet: 'Анкета', firstRow: 5,
+  col: { num: 1, q: 2, val: 3, unit: 4, hint: 5, doc: 6, status: 7, code: 8 },
+  planSheet: 'План по месяцам', planFirstRow: 3, planMonths: 72, planCols: [2, 3, 4],
+  schedSheet: 'График погашения', schedFirstRow: 3, schedRows: 12, schedCols: [2, 3],
+  fileName: n => `Анкета_${n}_ПФЛ_v7.xlsx`,
+  draftName: n => `Анкета_${n}_ПФЛ_v7_черновик.xlsx`,
+  // ExcelJS 4.4 теряет защиту листов при чтении — при выгрузке она ставится заново, как в шаблоне v7
+  protection: {
+    'Анкета': { formatCells: true, formatColumns: true, formatRows: true },
+    'План по месяцам': { formatColumns: true },
+    'График погашения': { formatColumns: true },
+  },
+};
+// значения списков шаблона, на которые опирается логика формы
+const V_NEW = 'Проектная компания', V_MONTHLY = 'По месяцам', V_CUSTOM = 'Пользовательский';
+
+const STORAGE_KEY = 'pfl_anketa_v7_form2';
+const TEMPLATE_B64 = /*TEMPLATE_B64_START*/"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"/*TEMPLATE_B64_END*/;
+
+/* ---------------- утилиты ---------------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function parseNum(raw) { // мягкий разбор — для вставки из Excel и загрузки файла
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === 'number') return isFinite(raw) ? raw : NaN;
+  let s = String(raw).trim().replace(/[\s  ]/g, '').replace(/%$/, '').replace(/−/g, '-');
+  if (s === '') return null;
+  s = s.replace(',', '.');
+  if (!/^-?(\d+\.?\d*|\.\d+)(e-?\d+)?$/i.test(s)) return NaN;
+  return parseFloat(s);
+}
+/* Число, которое человек ввёл руками: запятая или точка, без пробелов и букв. */
+function parseInputNum(raw, pct) {
+  let s = String(raw ?? '').trim().replace(/−/g, '-');
+  if (s === '') return { v: null };
+  if (pct) s = s.replace(/%$/, '');
+  if (/\s/.test(s)) return { err: 'Уберите пробелы между цифрами: например, 1500 или 12,5' };
+  if (/^-?(\d+([.,]\d+)?|[.,]\d+)$/.test(s)) return { v: parseFloat(s.replace(',', '.')) };
+  if (/[a-zа-яё]/i.test(s)) return { err: 'Введите только число, без букв и единиц: например, 12,5' };
+  return { err: 'Введите число с одной запятой или точкой: например, 12,5' };
+}
+function fmtNum(v, maxFrac = 6) {
+  if (v === null || v === undefined || v === '') return '';
+  if (typeof v !== 'number') return String(v);
+  return (+v.toPrecision(12)).toLocaleString('ru-RU', { maximumFractionDigits: maxFrac, useGrouping: false });
+}
+const fmtMln = v => (+v || 0).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fv = v => fmtNum(+(+v).toFixed(4));
+const isInt = v => Math.abs(v - Math.round(v)) < VALIDATION.EPS;
+function isEmpty(v) { return v === null || v === undefined || (typeof v === 'string' && v.trim() === ''); }
+const numv = x => (typeof x === 'number' && isFinite(x) ? x : null);
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 4000); }
+const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+
+/* ---------------- состояние и черновик ---------------- */
+const store = {
+  load() { try { const s = localStorage.getItem(STORAGE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } },
+  save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(S)); } catch (e) { /* хранилище недоступно — работаем без черновика */ } },
+  clear() { try { localStorage.removeItem(STORAGE_KEY); } catch (e) { } },
+};
+function blankPlan() { return Array.from({ length: LAYOUT.planMonths }, () => LAYOUT.planCols.map(() => null)); }
+function blankSched() { return Array.from({ length: LAYOUT.schedRows }, () => LAYOUT.schedCols.map(() => null)); }
+function freshState() { return { values: {}, plan: blankPlan(), sched: blankSched(), ui: { forced: {} }, step: 0, maxStep: 0 }; }
+let S = Object.assign(freshState(), store.load() || {});
+let EDIT_SNAP = null, FIX_STEP = null; // режим редактирования: ответы на момент открытия шага; шаг с плашкой «нужно уточнить»
+S.ui = Object.assign({ forced: {} }, S.ui);
+const RAW = {};        // ключ ввода → текст, который не удалось принять (ошибка формата)
+const TOUCHED = new Set(); // вопросы, у которых уже показываем сообщения
+const REVEAL = new Set();  // шаги, где после «Далее» подсвечиваем незаполненное
+const val = c => S.values[c];
+const num = c => numv(S.values[c]);
+
+/* =====================================================================
+   Вычислитель формул столбца G (подмножество Excel)
+   ===================================================================== */
+const XL = (() => {
+  function colNum(s) { let n = 0; for (const ch of s) n = n * 26 + ch.charCodeAt(0) - 64; return n; }
+  function tokenize(src) {
+    const t = []; let i = 0;
+    const re = {
+      ws: /^\s+/, str: /^"((?:[^"]|"")*)"/, num: /^\d+(\.\d+)?([eE][+-]?\d+)?/,
+      ref: /^(?:(?:'((?:[^']|'')+)'|([A-Za-zА-Яа-я_][\wА-Яа-я.]*))!)?\$?([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?(?![\w(])/,
+      fn: /^([A-Z][A-Z0-9.]*)\s*\(/, op: /^(<>|<=|>=|[=<>+\-*/&(),;])/, bool: /^(TRUE|FALSE)(?![\w(])/,
+    };
+    while (i < src.length) {
+      const s = src.slice(i); let m;
+      if ((m = s.match(re.ws))) { i += m[0].length; continue; }
+      if ((m = s.match(re.str))) { t.push({ k: 'str', v: m[1].replace(/""/g, '"') }); i += m[0].length; continue; }
+      if ((m = s.match(re.fn))) { t.push({ k: 'fn', v: m[1] }); i += m[0].length; continue; }
+      if ((m = s.match(re.bool))) { t.push({ k: 'bool', v: m[1] === 'TRUE' }); i += m[0].length; continue; }
+      if ((m = s.match(re.ref))) {
+        const sheet = m[1] ? m[1].replace(/''/g, "'") : (m[2] || null);
+        t.push({ k: 'ref', sheet, c1: colNum(m[3]), r1: +m[4], c2: m[5] ? colNum(m[5]) : null, r2: m[6] ? +m[6] : null });
+        i += m[0].length; continue;
+      }
+      if ((m = s.match(re.num))) { t.push({ k: 'num', v: parseFloat(m[0]) }); i += m[0].length; continue; }
+      if ((m = s.match(re.op))) { t.push({ k: 'op', v: m[1] === ';' ? ',' : m[1] }); i += m[0].length; continue; }
+      throw new Error('Не разобрать формулу: ' + s.slice(0, 20));
+    }
+    return t;
+  }
+  function parse(src) {
+    const t = tokenize(src.replace(/^=/, '')); let p = 0;
+    const peek = () => t[p], next = () => t[p++];
+    const isOp = (...v) => peek() && peek().k === 'op' && v.includes(peek().v);
+    function cmp() { let a = cat(); while (isOp('=', '<>', '<', '>', '<=', '>=')) { const o = next().v; a = { k: 'bin', o, a, b: cat() }; } return a; }
+    function cat() { let a = add(); while (isOp('&')) { next(); a = { k: 'bin', o: '&', a, b: add() }; } return a; }
+    function add() { let a = mul(); while (isOp('+', '-')) { const o = next().v; a = { k: 'bin', o, a, b: mul() }; } return a; }
+    function mul() { let a = una(); while (isOp('*', '/')) { const o = next().v; a = { k: 'bin', o, a, b: una() }; } return a; }
+    function una() { if (isOp('-')) { next(); return { k: 'neg', a: una() }; } if (isOp('+')) { next(); return una(); } return prim(); }
+    function prim() {
+      const x = next(); if (!x) throw new Error('Неожиданный конец формулы');
+      if (x.k === 'num' || x.k === 'str' || x.k === 'bool') return { k: 'lit', v: x.v };
+      if (x.k === 'ref') return { k: 'ref', ...x };
+      if (x.k === 'fn') {
+        const args = [];
+        if (!isOp(')')) { do { args.push(cmp()); } while (isOp(',') && next()); }
+        if (!isOp(')')) throw new Error('Ожидалась )'); next();
+        return { k: 'fn', name: x.v, args };
+      }
+      if (x.k === 'op' && x.v === '(') { const e = cmp(); if (!isOp(')')) throw new Error('Ожидалась )'); next(); return e; }
+      throw new Error('Не разобрать формулу');
+    }
+    const ast = cmp(); if (p < t.length) throw new Error('Лишние символы в формуле'); return ast;
+  }
+  // ctx.get(sheet, col, row) → значение ячейки (null, число, строка); ctx.sheet — лист формулы
+  function evaluate(ast, ctx) {
+    const cells = r => { const out = []; const r2 = r.r2 ?? r.r1, c2 = r.c2 ?? r.c1;
+      for (let row = r.r1; row <= r2; row++) for (let c = r.c1; c <= c2; c++) out.push(ctx.get(r.sheet || ctx.sheet, c, row)); return out; };
+    const val = n => {
+      if (n.k === 'ref') { if (n.r2 != null) throw new Error('Диапазон вместо значения'); return ctx.get(n.sheet || ctx.sheet, n.c1, n.r1); }
+      return ev(n);
+    };
+    const num = v => v === null ? 0 : typeof v === 'number' ? v : typeof v === 'boolean' ? +v : (() => { const x = Number(v); if (isNaN(x)) throw new Error('#VALUE!'); return x; })();
+    const str = v => v === null ? '' : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v);
+    const truthy = v => typeof v === 'boolean' ? v : v === null ? false : typeof v === 'number' ? v !== 0 : (() => { throw new Error('#VALUE!'); })();
+    const flat = args => args.flatMap(a => a.k === 'ref' ? (a.r2 != null ? cells(a).map(v => ({ v, ref: true })) : [{ v: val(a), ref: true }]) : [{ v: ev(a), ref: false }]);
+    function compare(a, b) {
+      if (a === null && b === null) return 0;
+      if (a === null) a = typeof b === 'number' ? 0 : typeof b === 'boolean' ? false : '';
+      if (b === null) b = typeof a === 'number' ? 0 : typeof a === 'boolean' ? false : '';
+      const rank = v => typeof v === 'number' ? 0 : typeof v === 'string' ? 1 : 2;
+      if (rank(a) !== rank(b)) return rank(a) - rank(b);
+      if (typeof a === 'string') { a = a.toLowerCase(); b = b.toLowerCase(); }
+      return a < b ? -1 : a > b ? 1 : 0;
+    }
+    function ev(n) {
+      switch (n.k) {
+        case 'lit': return n.v;
+        case 'ref': return val(n);
+        case 'neg': return -num(val(n.a));
+        case 'bin': {
+          const a = val(n.a), b = val(n.b);
+          switch (n.o) {
+            case '+': return num(a) + num(b); case '-': return num(a) - num(b);
+            case '*': return num(a) * num(b); case '/': if (num(b) === 0) throw new Error('#DIV/0!'); return num(a) / num(b);
+            case '&': return str(a) + str(b);
+            case '=': return compare(a, b) === 0; case '<>': return compare(a, b) !== 0;
+            case '<': return compare(a, b) < 0; case '>': return compare(a, b) > 0;
+            case '<=': return compare(a, b) <= 0; case '>=': return compare(a, b) >= 0;
+          }
+        }
+        case 'fn': {
+          const A = n.args;
+          switch (n.name) {
+            case 'IF': return truthy(val(A[0])) ? (A[1] ? val(A[1]) : true) : (A[2] ? val(A[2]) : false);
+            case 'AND': return flat(A).every(x => truthy(x.v));
+            case 'OR': return flat(A).some(x => truthy(x.v));
+            case 'NOT': return !truthy(val(A[0]));
+            case 'ABS': return Math.abs(num(val(A[0])));
+            case 'N': { const v = val(A[0]); return typeof v === 'number' ? v : typeof v === 'boolean' ? +v : 0; }
+            case 'SUM': return flat(A).reduce((s, x) => s + (typeof x.v === 'number' ? x.v : x.ref ? 0 : num(x.v)), 0);
+            case 'COUNT': return flat(A).filter(x => typeof x.v === 'number').length;
+            case 'COUNTA': return flat(A).filter(x => !isEmpty(x.v)).length;
+            case 'AVERAGE': { const xs = flat(A).filter(x => typeof x.v === 'number').map(x => x.v); if (!xs.length) throw new Error('#DIV/0!'); return xs.reduce((s, x) => s + x, 0) / xs.length; }
+            case 'COUNTIF': { const crit = val(A[1]); return cells(A[0]).filter(v => compare(v, crit) === 0).length; }
+            default: throw new Error('Функция не поддерживается: ' + n.name);
+          }
+        }
+      }
+    }
+    return val(ast);
+  }
+  function refs(ast, out = []) {
+    if (!ast) return out;
+    if (ast.k === 'ref') out.push(ast);
+    ['a', 'b'].forEach(k => ast[k] && refs(ast[k], out));
+    (ast.args || []).forEach(a => refs(a, out));
+    return out;
+  }
+  return { parse, evaluate, refs };
+})();
+
+/* =====================================================================
+   Шаблон: поля, списки, единицы, документы — из вложенного Excel
+   ===================================================================== */
+let SCHEMA = null;
+function b64ToBuf(b64) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
+async function loadTemplate() { const wb = new ExcelJS.Workbook(); await wb.xlsx.load(b64ToBuf(TEMPLATE_B64)); return wb; }
+function cellText(cell) {
+  const v = cell.value;
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'object') {
+    if (v.richText) return v.richText.map(x => x.text).join('');
+    if (v.text !== undefined) return String(v.text);
+    if (v.result !== undefined) return String(v.result ?? '');
+    return '';
+  }
+  return String(v);
+}
+function cellFormula(cell) { const v = cell.value; return v && typeof v === 'object' && v.formula ? v.formula : (cell.formula || ''); }
+function cellValue(cell) {
+  let v = cell.value;
+  if (v === undefined) v = null;
+  if (v && typeof v === 'object') {
+    if (v instanceof Date) return v.toLocaleDateString('ru-RU');
+    if (v.richText) v = v.richText.map(x => x.text).join('');
+    else if (v.text !== undefined) v = v.text;
+    else if (v.formula !== undefined || v.sharedFormula !== undefined) v = v.result ?? null;
+    else if (v.error) v = null;
+  }
+  if (typeof v === 'string' && v.trim() === '') v = null;
+  return v;
+}
+function inRange(addr, rng) {
+  const a = addr.match(/([A-Z]+)(\d+)/); const [s, e] = rng.split(':');
+  const p = x => { const m = x.match(/([A-Z]+)(\d+)/); return [m[1], +m[2]]; };
+  const [c1, r1] = p(s), [c2, r2] = p(e || s);
+  return a[1] >= c1 && a[1] <= c2 && +a[2] >= r1 && +a[2] <= r2;
+}
+function listOptions(ws, addr) {
+  let dv = ws.getCell(addr).dataValidation;
+  if (!dv && ws.dataValidations && ws.dataValidations.model) {
+    for (const [k, m] of Object.entries(ws.dataValidations.model)) {
+      if (k.replace(/^range:/, '').split(/\s+/).some(r => inRange(addr, r))) { dv = m; break; }
+    }
+  }
+  if (!dv || dv.type !== 'list' || !dv.formulae || !dv.formulae[0]) return null;
+  const f = String(dv.formulae[0]);
+  return /^".*"$/.test(f) ? f.slice(1, -1).split(',') : null;
+}
+function buildSchema(wb) {
+  const ws = wb.getWorksheet(LAYOUT.sheet), C = LAYOUT.col;
+  const fields = [], checks = [], byCode = {}, byRow = {};
+  for (let r = LAYOUT.firstRow; r <= ws.rowCount; r++) {
+    const row = ws.getRow(r);
+    const code = cellText(row.getCell(C.code)).trim(), fml = cellFormula(row.getCell(C.status));
+    if (code) {
+      const cell = row.getCell(C.val), fmt = cell.numFmt || 'General', opts = listOptions(ws, 'C' + r);
+      const f = { row: r, code, q: cellText(row.getCell(C.q)), unit: cellText(row.getCell(C.unit)).trim(), doc: cellText(row.getCell(C.doc)).trim(),
+        kind: opts ? 'choice' : (fmt !== 'General' && fmt !== '@') ? 'num' : 'text', options: opts, pct: /%/.test(fmt), ast: null };
+      try { f.ast = fml ? XL.parse(fml) : null; } catch (e) { console.warn('Формула', code, e); }
+      fields.push(f); byCode[code] = f; byRow[r] = f;
+    } else if (fml) {
+      const ch = { row: r, q: cellText(row.getCell(C.q)), ast: null };
+      try { ch.ast = XL.parse(fml); } catch (e) { console.warn('Формула проверки', r, e); }
+      checks.push(ch);
+    }
+  }
+  checks.forEach(ch => {
+    const rs = ch.ast ? XL.refs(ch.ast) : [];
+    ch.otherSheet = (rs.find(x => x.sheet && x.sheet !== LAYOUT.sheet) || {}).sheet || null;
+    ch.codes = [...new Set(rs.filter(x => !x.sheet || x.sheet === LAYOUT.sheet)
+      .flatMap(x => { const out = []; for (let rr = x.r1; rr <= (x.r2 ?? x.r1); rr++) if (byRow[rr]) out.push(byRow[rr].code); return out; }))];
+  });
+  return { fields, byCode, byRow, checks };
+}
+
+/* ---------- статусы столбца G ---------- */
+function getCellFor(override) {
+  return (sheet, col, row) => {
+    if (sheet === LAYOUT.sheet) {
+      if (col !== LAYOUT.col.val) return null;
+      const f = SCHEMA.byRow[row]; if (!f) return null;
+      if (override && override.code === f.code) return override.value;
+      const v = effValue(f.code); return isEmpty(v) ? null : v;
+    }
+    if (sheet === LAYOUT.planSheet) {
+      const i = row - LAYOUT.planFirstRow, j = LAYOUT.planCols.indexOf(col);
+      if (col === 1 && i >= 0 && i < LAYOUT.planMonths) return i + 1;
+      return i >= 0 && i < LAYOUT.planMonths && j >= 0 ? S.plan[i][j] : null;
+    }
+    if (sheet === LAYOUT.schedSheet) {
+      const i = row - LAYOUT.schedFirstRow, j = LAYOUT.schedCols.indexOf(col);
+      if (col === 1 && i >= 0 && i < LAYOUT.schedRows) return i + 1;
+      return i >= 0 && i < LAYOUT.schedRows && j >= 0 ? S.sched[i][j] : null;
+    }
+    return null;
+  };
+}
+function evalStatus(ast, override) {
+  if (!ast) return 'заполнено';
+  try { return String(XL.evaluate(ast, { sheet: LAYOUT.sheet, get: getCellFor(override) })); } catch (e) { return 'ошибка'; }
+}
+function gState(code) {
+  const f = SCHEMA.byCode[code]; if (!f) return { hidden: true, required: false };
+  const status = evalStatus(f.ast), hidden = status === 'не требуется';
+  return { hidden, required: !hidden && (status === 'заполните' || evalStatus(f.ast, { code, value: null }) === 'заполните') };
+}
+
+/* =====================================================================
+   Скрытые в форме поля и значения, которые пишутся за клиента
+   ===================================================================== */
+const U = () => S.ui;
+const isNewCo = () => val('STRUCTURE') === V_NEW;
+const isMonthly = () => val('REV_MODE') === V_MONTHLY;
+const cpxMonths = () => { const l = num('LSD_M'); return l === null ? 0 : Math.max(0, Math.min(CONFIG.CPX_MONTHS_MAX, Math.floor(l))); };
+let TR_MIN = 1;  // считается из формул G при загрузке шаблона
+const trCount = () => Math.min(CONFIG.TRANCHES_MAX, Math.max(TR_MIN, U().trCount || TR_MIN));
+const tk = c => { const m = c.match(/^TR(\d)_[MS]$/); return m ? +m[1] : 0; };
+const ck = c => { const m = c.match(/^CPX_M(\d)$/); return m ? +m[1] : 0; };
+/* Значение, которое форма пишет за клиента, когда вопрос скрыт ответом «нет» и т. п. undefined — не пишет. */
+function forcedValue(code) {
+  const u = U();
+  if (code === 'EMIT_REVENUE' && isNewCo()) return 0;                       // подсказка шаблона: для новой компании — 0
+  if ((code === 'INFL_REV' || code === 'INFL_FOT') && isMonthly()) return 0; // в режиме «по месяцам» модель их не использует
+  if (code === 'CAPEX_VAT' && u.vat === 'no') return 0;
+  if ((code === 'EMIT_FUNDS_BORROWED' || code === 'EMIT_FUNDS_SUB') && u.borrowed === 'no') return 0;
+  if (code === 'IO_M' && u.io === 'no') return 0;
+  if (code === 'ACCR_M' && u.accr === 'first') return 1;
+  if (/^NWC_/.test(code) && u['nwc_' + code] === 'no') return 0;
+  if (/^SEAS_\d+$/.test(code) && u.seas === 'no') return 1;
+  return undefined;
+}
+/* Значение для файла и формул G: ответ клиента или значение «за клиента». */
+function effValue(code) {
+  if (code === 'PRE_START' && uiHidden(code)) return null;          // нет расходов до запуска — в файл пусто
+  const v = S.values[code];
+  if (!isEmpty(v)) return v;
+  const f = forcedValue(code); return f === undefined ? v : f;
+}
+/* Поле скрыто в форме (кроме формул G). */
+function uiHidden(code) {
+  const u = U(), k = ck(code), t = tk(code);
+  if (code === 'EMIT_REVENUE') return isNewCo();
+  if (code === 'INFL_REV' || code === 'INFL_FOT') return isMonthly();
+  if (code === 'CAPEX_VAT') return u.vat !== 'yes';
+  if (code === 'EMIT_FUNDS_BORROWED' || code === 'EMIT_FUNDS_SUB') return u.borrowed !== 'yes';
+  if (code === 'IO_M') return u.io !== 'yes';
+  if (code === 'ACCR_M') return u.accr !== 'split';
+  if (code === 'PRE_START') return !(numv(effValue('PRE_OPEX_M')) > 0);   // только если есть расходы до запуска
+  if (/^NWC_/.test(code)) return u['nwc_' + code] !== 'yes';
+  if (/^SEAS_\d+$/.test(code)) return u.seas !== 'yes';
+  if (k) return k > cpxMonths();
+  if (t) return t > trCount();
+  return false;
+}
+const shown = c => SCHEMA.byCode[c] && !gState(c).hidden && !uiHidden(c);
+
+/* Применить значения «за клиента» и очистить ставшие скрытыми — после каждого действия клиента. */
+function hiddenSnapshot() {
+  const h = {}; SCHEMA.fields.forEach(f => { h[f.code] = gState(f.code).hidden || uiHidden(f.code); });
+  h.__monthly = isMonthly(); h.__debts = U().debts === 'yes'; h.__custom = val('SCHED_TYPE') === V_CUSTOM; return h;
+}
+let HSNAP = null; // какие вопросы были скрыты до последнего действия клиента
+function applyRules() {
+  const before = HSNAP, after = hiddenSnapshot();
+  SCHEMA.fields.forEach(f => {
+    const c = f.code, fv = forcedValue(c);
+    if (fv !== undefined) { if (S.values[c] !== fv) { S.values[c] = fv; S.ui.forced[c] = true; } return; }
+    if (S.ui.forced[c]) { S.values[c] = null; delete S.ui.forced[c]; return; }   // условие пропало — убираем значение «за клиента»
+    if (before && !before[c] && after[c]) {                                     // вопрос стал скрытым — ответ не учитываем
+      S.values[c] = null; delete RAW['f:' + c];
+      if (ck(c) && U().cpxAmt) U().cpxAmt[ck(c) - 1] = null;
+      if (/^TR\d_S$/.test(c) && U().trAmt) U().trAmt[tk(c) - 1] = null;
+    }
+  });
+  if (before) {
+    if (before.__monthly && !after.__monthly) S.plan.forEach(r => { r[0] = null; r[1] = null; });
+    if (before.__debts && !after.__debts) S.plan.forEach(r => { r[2] = null; });
+    if (before.__custom && !after.__custom) S.sched = blankSched();
+  }
+  derive();
+  HSNAP = hiddenSnapshot();
+}
+/* Пересчёт долей из сумм: собственные деньги, оплаты бюджета, части финансирования. */
+function derive() {
+  const u = U(), capex = num('PRJ_CAPEX'), fin = num('FIN_AMOUNT');
+  const share = (a, base) => (numv(a) === null || !base ? null : +(a / base).toPrecision(15));
+  if (u.eqAmt !== undefined) S.values.EQ_SHARE = share(u.eqAmt, capex);
+  if (u.cpxAmt) for (let k = 1; k <= CONFIG.CPX_MONTHS_MAX; k++) S.values['CPX_M' + k] = share(u.cpxAmt[k - 1], capex);
+  if (u.trAmt) for (let k = 1; k <= CONFIG.TRANCHES_MAX; k++) S.values[`TR${k}_S`] = share(u.trAmt[k - 1], fin);
+}
+/* Суммы ↔ доли. База: бюджет (PRJ_CAPEX) — для оплат по месяцам и собственных денег,
+   сумма финансирования (FIN_AMOUNT) — для частей. Клиент вводит суммы, в файл пишутся доли. */
+const SHARE_GROUPS = {
+  cpx: { base: () => num('PRJ_CAPEX'), codes: Array.from({ length: CONFIG.CPX_MONTHS_MAX }, (_, i) => 'CPX_M' + (i + 1)), n: () => cpxMonths() },
+  tr: { base: () => num('FIN_AMOUNT'), codes: Array.from({ length: CONFIG.TRANCHES_MAX }, (_, i) => `TR${i + 1}_S`), n: () => trCount() },
+};
+const r2 = v => Math.round(v * 100) / 100;
+const shareKeyCode = key => key === 'eq' ? 'EQ_SHARE' : key.startsWith('cpx:') ? 'CPX_M' + key.slice(4) : `TR${key.slice(3)}_S`;
+const shareKeyBase = key => key.startsWith('tr:') ? num('FIN_AMOUNT') : num('PRJ_CAPEX');
+/* Суммы из долей (анкета загружена из файла): доля × база до 0,01; если доли дают 100%,
+   остаток округления — в последний ненулевой месяц / часть, чтобы итог совпал с базой. */
+function amountsFromShares(g) {
+  const G = SHARE_GROUPS[g], base = G.base(), sh = G.codes.map(c => numv(val(c)));
+  if (!base) return sh.map(() => null);
+  const a = sh.map(s => (s === null ? null : r2(s * base)));
+  const tot = sh.reduce((x, s) => x + (s || 0), 0), last = sh.map((s, i) => (s ? i : -1)).filter(i => i >= 0).pop();
+  if (last !== undefined && Math.abs(tot - 1) < VALIDATION.SHARE_EPS)
+    a[last] = +(base - a.reduce((x, v, i) => x + (i === last ? 0 : v || 0), 0)).toFixed(6);
+  return a;
+}
+/* Суммы для показа: если клиент их ещё не вводил (например, анкета загружена из файла), считаем из долей. */
+const eqAmtView = () => U().eqAmt !== undefined ? U().eqAmt : (num('EQ_SHARE') !== null && num('PRJ_CAPEX') ? r2(num('EQ_SHARE') * num('PRJ_CAPEX')) : null);
+const cpxAmtView = k => U().cpxAmt ? U().cpxAmt[k - 1] : amountsFromShares('cpx')[k - 1];
+const trAmtView = k => U().trAmt ? U().trAmt[k - 1] : amountsFromShares('tr')[k - 1];
+/* Перед сменой бюджета или суммы финансирования: суммы остаются как есть, пересчитываются доли. */
+function freezeAmounts(which) {
+  const u = U();
+  if (which === 'capex' && num('PRJ_CAPEX')) {
+    if (!u.cpxAmt) u.cpxAmt = Array.from({ length: CONFIG.CPX_MONTHS_MAX }, (_, i) => cpxAmtView(i + 1));
+    if (u.eqAmt === undefined && num('EQ_SHARE') !== null) u.eqAmt = eqAmtView();
+  }
+  if (which === 'fin' && num('FIN_AMOUNT') && !u.trAmt) u.trAmt = Array.from({ length: CONFIG.TRANCHES_MAX }, (_, i) => trAmtView(i + 1));
+}
+/* Доли для файла: 6 знаков; если доли группы дают 100%, остаток округления — в последний ненулевой, сумма = 1. */
+function exportShares() {
+  const out = {}, r6 = v => +(+v).toFixed(6);
+  for (const G of Object.values(SHARE_GROUPS)) {
+    const n = G.n(), codes = G.codes;
+    codes.forEach(c => { const v = numv(effValue(c)); if (v !== null) out[c] = r6(v); });
+    const act = codes.slice(0, n), tot = act.reduce((a, c) => a + (numv(effValue(c)) || 0), 0);
+    const last = act.map((c, i) => (out[c] ? i : -1)).filter(i => i >= 0).pop();
+    if (last !== undefined && Math.abs(tot - 1) < VALIDATION.SHARE_EPS)
+      out[act[last]] = r6(1 - act.reduce((a, c, i) => a + (i === last ? 0 : out[c] || 0), 0));
+  }
+  const e = numv(effValue('EQ_SHARE')); if (e !== null) out.EQ_SHARE = r6(e);
+  return out;
+}
+
+/* Контакт: три поля → одна строка «Имя, телефон, e-mail». */
+function contactView() {
+  if (U().contact) return U().contact;
+  const s = String(val('KONTAKT') || ''); if (!s) return { name: '', phone: '', email: '' };
+  const email = (s.match(/[^\s@,;]+@[^\s@,;]+\.[a-zа-яё]{2,}/i) || [''])[0];
+  const phone = (s.replace(email, '').match(/\+?\d[\d\s()\-]{6,}\d/) || [''])[0];
+  const name = s.replace(email, '').replace(phone, '').replace(/[,;]+/g, ',').replace(/^[\s,]+|[\s,]+$/g, '').replace(/\s*,\s*,\s*/g, ', ');
+  return { name, phone, email };
+}
+function setContact(part, v) {
+  const c = Object.assign({}, contactView()); c[part] = v; U().contact = c;
+  S.values.KONTAKT = [c.name, c.phone, c.email].map(x => String(x || '').trim()).filter(Boolean).join(', ') || null;
+}
+/* Бюджет: статьи → сумма и текст «статья — сумма; …». */
+function capexView() {
+  if (U().cap) return U().cap;
+  const d = String(val('CAPEX_DESC') || ''), total = num('PRJ_CAPEX');
+  const parts = d.split(/;\s*/).filter(Boolean).map(p => { const m = p.match(/^(.*?)\s+[—–-]\s+(-?\d+(?:[.,]\d+)?)\s*$/); return m ? { n: m[1].trim(), a: parseFloat(m[2].replace(',', '.')) } : null; });
+  if (parts.length && parts.every(Boolean) && (total === null || Math.abs(parts.reduce((s, p) => s + p.a, 0) - total) < 1e-6)) return parts;
+  if (d || total !== null) return [{ n: d, a: total }];
+  return [{ n: '', a: null }, { n: '', a: null }];
+}
+function commitCapex(items) {
+  U().cap = items;
+  const used = items.filter(x => !isEmpty(x.n) || numv(x.a) !== null);
+  const sum = used.reduce((s, x) => s + (numv(x.a) || 0), 0);
+  S.values.PRJ_CAPEX = used.some(x => numv(x.a) !== null) ? +sum.toPrecision(15) : null;
+  S.values.CAPEX_DESC = used.length ? used.map(x => `${String(x.n || 'Без названия').trim()} — ${fmtNum(numv(x.a) ?? 0)}`).join('; ') : null;
+}
+/* Месяц начала финансирования: выбор «месяц год», в файл — номер месяца. */
+function startOptions() {
+  const now = new Date(), out = [];
+  for (let i = 0; i < CONFIG.START_MONTHS_AHEAD; i++) { const d = new Date(now.getFullYear(), now.getMonth() + i, 1); out.push({ y: d.getFullYear(), m: d.getMonth() + 1 }); }
+  return out;
+}
+function startView() {
+  const m = num('START_MONTH'); if (m === null) return '';
+  const y = U().startYear || (startOptions().find(o => o.m === m) || {}).y;
+  return y ? `${y}-${m}` : '';
+}
+
+/* =====================================================================
+   Тексты вопросов (свои, простым языком; вопросы шаблона не показываются)
+   q — вопрос, ex — короткий пример под полем, s — подпись в итоговой сводке
+   ===================================================================== */
+const TXT = {
+  EMIT_NAME: { q: 'Полное название компании', ex: 'Как в выписке из ЕГРЮЛ. Например: ООО «Северный ветер»', s: 'Компания' },
+  EMIT_INN: { q: 'ИНН', ex: '10 цифр для организации или 12 — для ИП' },
+  EMIT_OKVED: { q: 'Основной код ОКВЭД', ex: 'Например: 56.10', s: 'ОКВЭД' },
+  STRUCTURE: { q: 'Кто будет получать финансирование', s: 'Заявитель' },
+  TAX_REGIME: { q: 'Система налогообложения компании', s: 'Налоги' },
+  TAX_PROFIT: { q: 'Ставка налога на прибыль', ex: 'Например: 25', s: 'Налог на прибыль' },
+  TAX_PROP: { q: 'Ставка налога на имущество', ex: 'Например: 2,2', s: 'Налог на имущество' },
+  TAX_USN_INC: { q: 'Ставка УСН «доходы»', ex: 'Например: 6', s: 'УСН «доходы»' },
+  TAX_USN_DR: { q: 'Ставка УСН «доходы минус расходы»', ex: 'Например: 15', s: 'УСН «доходы минус расходы»' },
+  TAX_VAT: { q: 'Ставка НДС в цене ваших товаров или услуг', ex: 'Например: 22. Если работаете без НДС — 0', s: 'НДС в цене' },
+  KONTAKT: { q: 'Контактное лицо', s: 'Контакт' },
+  EMIT_YEARS: { q: 'Сколько лет работает компания', ex: 'Например: 3,5', s: 'Лет работы' },
+  EMIT_REVENUE: { q: 'Выручка компании за последний завершённый год', ex: 'Например: 240', s: 'Выручка за год' },
+  EMIT_OP_PROFIT: { q: 'Операционная прибыль компании за последние 12 месяцев', ex: 'Например: 35. Если убыток — со знаком минус: −5', s: 'Операционная прибыль' },
+  EMIT_DEBT: { q: 'Сколько компания сейчас должна по кредитам, займам и лизингу', ex: 'Остаток долга на последнюю отчётную дату. Если долгов нет — 0', s: 'Текущий долг' },
+  EMIT_EBITDA: { q: 'Прибыль до процентов, налогов и амортизации за последние 12 месяцев', ex: 'Например: 52. Если убыток — со знаком минус', s: 'Прибыль до процентов, налогов и амортизации' },
+  SPON_NAME: { q: 'Название материнской компании или группы', ex: 'Компания или группа, которой принадлежит новая компания', s: 'Материнская компания' },
+  SPON_YEARS: { q: 'Сколько лет работает материнская компания', ex: 'Например: 8', s: 'Лет работы' },
+  SPON_REVENUE: { q: 'Выручка материнской компании за последний завершённый год', ex: 'Например: 900', s: 'Выручка за год' },
+  SPON_OP_PROFIT: { q: 'Её операционная прибыль за последние 12 месяцев', ex: 'Например: 120. Если убыток — со знаком минус', s: 'Операционная прибыль' },
+  SPON_DEBT: { q: 'Её текущий долг по кредитам, займам и лизингу', ex: 'Например: 300. Если долгов нет — 0', s: 'Текущий долг' },
+  SPON_EBITDA: { q: 'Её прибыль до процентов, налогов и амортизации за последние 12 месяцев', ex: 'Например: 180', s: 'Прибыль до процентов, налогов и амортизации' },
+  SPON_GUAR: { q: 'Готова ли материнская компания стать поручителем на всю сумму финансирования', s: 'Поручительство материнской компании' },
+  OVERDUE: { q: 'Есть ли сейчас просрочка больше 5 дней на сумму больше 10 тыс. ₽ по кредитам или займам — у компании, материнской компании или владельцев', s: 'Просрочка по кредитам' },
+  FNS_BLOCK: { q: 'Есть ли картотека № 2 или приостановка операций по счетам от налоговой', s: 'Блокировка счетов' },
+  ANALOG_EXP: { q: 'Есть ли у вас опыт запуска похожих объектов', s: 'Опыт' },
+  PRJ_NAME: { q: 'Название проекта', ex: 'Коротко: что и где создаётся. Например: кофейня на ул. Ленина, 10', s: 'Проект' },
+  BUSINESS_TYPE: { q: 'Чем будет заниматься объект — своими словами', ex: 'Например: кофейня полного цикла', s: 'Вид деятельности' },
+  PRJ_TYPE: { q: 'Что именно создаётся', ex: 'Например: новая точка в арендованном помещении или производственная линия', s: 'Что создаётся' },
+  PRJ_INDUSTRY: { q: 'Отрасль', ex: 'Например: общепит, энергетика, производство', s: 'Отрасль' },
+  SITE_NEEDED: { q: 'Нужны ли объекту помещение или участок', s: 'Нужна площадка' },
+  LEASE_M: { q: 'На сколько месяцев у вас есть право на помещение или участок, считая с начала финансирования', ex: 'По договору аренды или праву собственности. Например: 84', s: 'Срок права на площадку' },
+  START_MONTH: { q: 'С какого месяца вы планируете получить финансирование', s: 'Начало финансирования' },
+  PRJ_CAPEX: { q: 'Из чего состоит бюджет проекта', s: 'Бюджет' },
+  CAPEX_VAT: { q: 'Сколько НДС в этих суммах', ex: 'Например: 9,5', s: 'НДС в бюджете' },
+  CAPEX_CAPITALIZED: { q: 'Всё из бюджета будет учтено на балансе компании как основные средства или нематериальные активы (НМА)?', ex: 'Нематериальные активы — например, программы, лицензии, права', s: 'Учёт на балансе' },
+  INV_M: { q: 'Через сколько месяцев после получения денег объект будет готов к запуску', ex: 'Например: 4', s: 'Готовность' },
+  LSD_M: { q: 'Самый поздний срок готовности с учётом возможных задержек', ex: 'Не раньше, чем срок готовности выше. Например: 6', s: 'Самый поздний срок готовности' },
+  MS_CNT: { q: 'Сколько этапов работ можно будет проверить: поставка оборудования, завершение ремонта, запуск и т. п.', ex: 'Например: 3', s: 'Этапов работ' },
+  PRE_OPEX_M: { q: 'Сколько в месяц уйдёт на расходы до запуска: аренда, зарплата, найм', ex: 'Например: 0,4. Если таких расходов нет — 0', s: 'Расходы до запуска в месяц' },
+  PRE_START: { q: 'С какого месяца начнутся расходы до запуска', ex: 'Номер месяца от получения денег. Например: 2', s: 'Расходы до запуска — с месяца' },
+  REV_MODE: { q: 'Как рассчитать выручку объекта', s: 'Выручка' },
+  GRACE_M: { q: 'Через сколько месяцев после запуска объект выйдет на плановую выручку', ex: 'Если сразу — 0. Например: 3', s: 'Выход на плановую выручку' },
+  AVG_CHECK: { q: 'Средний чек с НДС', ex: 'В рублях. Например: 450', s: 'Средний чек' },
+  UNITS_SS: { q: 'Сколько продаж в месяц будет, когда объект выйдет на план', ex: 'В тысячах: 12 — это 12 000 продаж в месяц', s: 'Продаж в месяц' },
+  REV_GROWTH: { q: 'На сколько процентов в год вырастут продажи со второго года работы', ex: 'Например: 5. Если роста нет — 0', s: 'Рост продаж в год' },
+  FIX_RENT: { q: 'Аренда в месяц', ex: 'Например: 0,35. Если нет — 0', s: 'Аренда' },
+  FIX_FOT: { q: 'Зарплата с взносами в месяц', ex: 'Например: 0,9', s: 'Зарплата' },
+  FIX_MKT: { q: 'Маркетинг в месяц', ex: 'Например: 0,1. Если нет — 0', s: 'Маркетинг' },
+  FIX_OTHER: { q: 'Прочие постоянные расходы в месяц', ex: 'Связь, охрана, бухгалтерия и т. п. Например: 0,15', s: 'Прочие постоянные' },
+  VAR_SHARE: { q: 'Переменные расходы: сырьё, материалы, комиссии — в процентах от выручки', ex: 'Например: 35', s: 'Переменные расходы' },
+  MAINT_CAPEX: { q: 'Расходы на ремонт и замену оборудования после запуска — в процентах от выручки', ex: 'Например: 2', s: 'Ремонт и замена оборудования' },
+  DEP_Y: { q: 'За сколько лет оборудование полностью изнашивается (срок амортизации)', ex: 'Например: 7', s: 'Срок амортизации' },
+  NWC_AR: { q: 'На сколько дней отсрочка', ex: 'Например: 30', s: 'Отсрочка от покупателей' },
+  NWC_INV: { q: 'На сколько дней работы хватает запасов', ex: 'Например: 20', s: 'Запасы' },
+  NWC_AP: { q: 'На сколько дней отсрочка', ex: 'Например: 15', s: 'Отсрочка поставщикам' },
+  INFL_REV: { q: 'На сколько процентов в год будет расти средний чек', ex: 'Например: 6', s: 'Рост среднего чека' },
+  INFL_FOT: { q: 'На сколько процентов в год будут расти зарплата, аренда и прочие постоянные расходы', ex: 'Например: 8', s: 'Рост постоянных расходов' },
+  EMIT_FUNDS: { q: 'Сколько денег у компании уже есть для проекта на счетах', ex: 'Например: 20', s: 'Деньги на счетах для проекта' },
+  EMIT_FUNDS_BORROWED: { q: 'Сколько из них заёмных: кредиты, займы, в том числе от учредителей', ex: 'Например: 5', s: 'Из них заёмных' },
+  EMIT_FUNDS_SUB: { q: 'Какая часть этих займов возвращается только после полного погашения нашего финансирования', ex: 'Если таких нет — 0', s: 'Возвращаются после погашения' },
+  EQ_MODE: { q: 'Когда вы вносите собственные деньги', s: 'Внесение собственных денег' },
+  FIN_AMOUNT: { q: 'Какая сумма финансирования нужна', ex: 'Например: 60', s: 'Сумма финансирования' },
+  SERV_M: { q: 'На какой срок нужно финансирование после запуска объекта', ex: 'В месяцах. Например: 48', s: 'Срок после запуска' },
+  IO_M: { q: 'Сколько месяцев платить только проценты', ex: 'Например: 6', s: 'Только проценты, мес.' },
+  ACCR_M: { q: 'За сколько месяцев', ex: 'Например: 6', s: 'Проценты до начала выплат' },
+  SCHED_TYPE: { q: 'Как удобнее возвращать долг', s: 'График возврата' },
+  CONTROL_ACC: { q: 'Готовы ли вы открыть отдельный счёт объекта, через который пойдут все его доходы и расходы', s: 'Отдельный счёт объекта' },
+  ENSURE: { q: 'Что можете предложить дополнительно в обеспечение', ex: 'Например: залог оборудования, поручительство владельца', s: 'Обеспечение' },
+};
+/* Подписи вариантов ответа (значение в файле → что видит клиент). */
+const OPT = {
+  STRUCTURE: { 'Действующая компания': ['Действующая компания', 'Компания уже работает и запускает новый объект'], [V_NEW]: ['Новая компания под проект', 'Компания создана или будет создана для этого объекта'] },
+  TAX_REGIME: { 'ОСН': ['Общая система (ОСН)'], 'УСН 6%': ['УСН «доходы»'], 'УСН 15%': ['УСН «доходы минус расходы»'] },
+  ANALOG_EXP: { 'Есть аналоги с фактической экономикой': ['Уже работает такой же наш объект — есть фактические цифры'], 'Есть смежный опыт': ['Есть опыт в похожем бизнесе'], 'Ограниченный опыт': ['Опыт небольшой'], 'Нет релевантного опыта': ['Такого опыта нет'] },
+  EQ_MODE: { 'Вместе с траншами': ['Частями — вместе с каждой частью финансирования'], 'Всё в месяц 1': ['Всё сразу в первый месяц'] },
+  REV_MODE: { [V_MONTHLY]: ['Есть помесячный план', 'Загрузите выручку и расходы по месяцам из Excel'], 'Формула': ['Рассчитать по среднему чеку', 'Средний чек × количество продаж'] },
+  SCHED_TYPE: { 'Аннуитет': ['Равными платежами', 'Каждый месяц одна и та же сумма'], 'Равные платежи по телу': ['Долг равными частями + проценты', 'Платёж уменьшается со временем'], [V_CUSTOM]: ['Свой график', 'Сами укажете месяцы и суммы'] },
+};
+const YESNO = ['Да', 'Нет'];
+const CHOICE_FALLBACK = { OVERDUE: YESNO, FNS_BLOCK: YESNO }; // в шаблоне у этих полей нет списка
+const optLabel = (code, o) => (OPT[code] && OPT[code][o] ? OPT[code][o][0] : o);
+
+/* =====================================================================
+   7 шагов. Каждый вопрос (item) знает свои коды, как себя показать,
+   что в нём не заполнено и что попадает в сводку.
+   ===================================================================== */
+const modeChosen = () => !isEmpty(val('REV_MODE'));
+const F = (code, o = {}) => Object.assign({ type: 'field', code, codes: [code] }, o);
+const STEPS = [
+  { id: 'company', title: 'Компания', lead: 'Основные сведения о компании, которая получит финансирование.', items: [
+    F('EMIT_NAME'), F('EMIT_INN'), F('EMIT_OKVED'), F('STRUCTURE', { view: 'cards' }), F('TAX_REGIME'),
+    F('TAX_PROFIT'), F('TAX_PROP'), F('TAX_USN_INC'), F('TAX_USN_DR'), F('TAX_VAT'),
+    { type: 'contact', id: 'contact', codes: ['KONTAKT'] },
+  ] },
+  { id: 'finance', title: 'Финансовое положение', lead: 'Цифры — в миллионах рублей.', items: [
+    { type: 'note', id: 'sponNote', show: isNewCo, text: 'Расскажите о материнской компании или группе, которой принадлежит новая компания.' },
+    F('SPON_NAME'), F('SPON_YEARS'), F('SPON_REVENUE'), F('SPON_OP_PROFIT'), F('SPON_DEBT'), F('SPON_EBITDA'), F('SPON_GUAR'),
+    F('EMIT_YEARS'), F('EMIT_REVENUE'), F('EMIT_OP_PROFIT'), F('EMIT_DEBT'), F('EMIT_EBITDA'),
+    F('OVERDUE'), F('FNS_BLOCK'), F('ANALOG_EXP', { view: 'list' }),
+  ] },
+  { id: 'project', title: 'Проект', lead: 'Что вы создаёте и где.', items: [
+    F('PRJ_NAME'), F('BUSINESS_TYPE'), F('PRJ_TYPE'), F('PRJ_INDUSTRY'), F('SITE_NEEDED'), F('LEASE_M'),
+    { type: 'start', id: 'start', codes: ['START_MONTH'] },
+  ] },
+  { id: 'budget', title: 'Бюджет и план работ', lead: 'Суммы — в миллионах рублей.', items: [
+    { type: 'capex', id: 'capex', codes: ['PRJ_CAPEX', 'CAPEX_DESC'] },
+    { type: 'toggle', id: 'vat', key: 'vat', q: 'Суммы в бюджете указаны с НДС?', codes: ['CAPEX_VAT'], sub: 'CAPEX_VAT', subQ: 'Сколько НДС в этих суммах', subEx: 'Например: 9,5' },
+    F('CAPEX_CAPITALIZED'), F('INV_M'), F('LSD_M'), F('MS_CNT'),
+    { type: 'cpx', id: 'cpx', codes: Array.from({ length: 9 }, (_, i) => 'CPX_M' + (i + 1)) },
+    F('PRE_OPEX_M'), F('PRE_START'),
+  ] },
+  { id: 'ops', title: 'Доходы и расходы объекта', lead: 'Суммы — в миллионах рублей, кроме среднего чека.', items: [
+    F('REV_MODE', { view: 'cards' }), F('GRACE_M'),
+    { type: 'plan', id: 'plan', codes: [], show: isMonthly },
+    F('AVG_CHECK', { show: modeChosen }), F('UNITS_SS', { show: modeChosen }),
+    { type: 'ramp', id: 'ramp', show: modeChosen, codes: Array.from({ length: 6 }, (_, i) => 'RAMP_' + (i + 1)) },
+    { type: 'seas', id: 'seas', show: modeChosen, codes: Array.from({ length: 12 }, (_, i) => 'SEAS_' + (i + 1)) },
+    F('REV_GROWTH', { show: modeChosen }), F('FIX_RENT', { show: modeChosen }), F('FIX_FOT', { show: modeChosen }), F('FIX_MKT', { show: modeChosen }), F('FIX_OTHER', { show: modeChosen }),
+    F('VAR_SHARE'), F('MAINT_CAPEX'), F('DEP_Y'),
+    { type: 'toggle', id: 'nwcAr', key: 'nwc_NWC_AR', q: 'Покупатели платят с отсрочкой?', codes: ['NWC_AR'], sub: 'NWC_AR' },
+    { type: 'toggle', id: 'nwcInv', key: 'nwc_NWC_INV', q: 'Держите запасы сырья или товаров?', codes: ['NWC_INV'], sub: 'NWC_INV' },
+    { type: 'toggle', id: 'nwcAp', key: 'nwc_NWC_AP', q: 'Платите поставщикам с отсрочкой?', codes: ['NWC_AP'], sub: 'NWC_AP' },
+    F('INFL_REV', { show: modeChosen }), F('INFL_FOT', { show: modeChosen }),
+    { type: 'debts', id: 'debts', codes: [] },
+  ] },
+  { id: 'money', title: 'Финансирование', lead: 'Суммы — в миллионах рублей.', items: [
+    { type: 'equity', id: 'equity', codes: ['EQ_SHARE'] }, F('EQ_MODE'),
+    F('EMIT_FUNDS'),
+    { type: 'toggle', id: 'borrowed', key: 'borrowed', q: 'Есть ли среди этих денег заёмные?', codes: ['EMIT_FUNDS_BORROWED', 'EMIT_FUNDS_SUB'], subs: ['EMIT_FUNDS_BORROWED', 'EMIT_FUNDS_SUB'] },
+    F('FIN_AMOUNT'),
+    { type: 'tranches', id: 'tranches', codes: Array.from({ length: 6 }, (_, i) => [`TR${i + 1}_M`, `TR${i + 1}_S`]).flat() },
+    F('SERV_M'),
+    { type: 'toggle', id: 'io', key: 'io', q: 'Нужен ли период, когда вы платите только проценты?', codes: ['IO_M'], sub: 'IO_M' },
+    { type: 'accr', id: 'accr', codes: ['ACCR_M'] },
+    F('SCHED_TYPE', { view: 'cards' }),
+    { type: 'sched', id: 'sched', codes: [], show: () => val('SCHED_TYPE') === V_CUSTOM },
+    F('CONTROL_ACC'), F('ENSURE'),
+  ] },
+  { id: 'final', title: 'Проверка и отправка', items: [] },
+];
+const ITEM_BY_ID = {}, STEP_OF_ITEM = {}, ITEM_OF_CODE = {};
+STEPS.forEach((s, i) => s.items.forEach(it => { it.id = it.id || it.code; ITEM_BY_ID[it.id] = it; STEP_OF_ITEM[it.id] = i; (it.codes || []).forEach(c => (ITEM_OF_CODE[c] = it.id)); }));
+const LAST = STEPS.length - 1;
+
+/* ---------- видимость и незаполненное ---------- */
+function itemVisible(it) {
+  if (it.show && !it.show()) return false;
+  if (it.type === 'field') return shown(it.code);
+  if (it.type === 'ramp' || it.type === 'seas') return !gState(it.codes[0]).hidden;
+  if (it.type === 'tranches' || it.type === 'cpx') return true;
+  return !(it.codes || []).length || it.codes.some(c => !gState(c).hidden);
+}
+const reqEmpty = c => shown(c) && gState(c).required && isEmpty(effValue(c));
+/* Что не заполнено в вопросе: [{code?, msg}] */
+function itemMissing(it) {
+  const out = [], need = (code, msg) => out.push({ code, msg: msg || 'Заполните это поле' });
+  const u = U();
+  switch (it.type) {
+    case 'field': if (reqEmpty(it.code) && !RAW['f:' + it.code]) need(it.code, ['choice'].includes(fieldKind(it.code)) ? 'Выберите ответ' : null); break;
+    case 'contact': { const c = contactView(); if (!String(c.name || '').trim()) need('KONTAKT:name', 'Укажите имя контактного лица');
+      if (!String(c.phone || '').trim() && !String(c.email || '').trim()) need('KONTAKT', 'Укажите телефон или e-mail'); break; }
+    case 'start': if (reqEmpty('START_MONTH')) need('START_MONTH', 'Выберите месяц'); break;
+    case 'capex': if (reqEmpty('PRJ_CAPEX') || reqEmpty('CAPEX_DESC')) need('PRJ_CAPEX', 'Добавьте хотя бы одну статью с суммой');
+      else if (capexView().some(x => numv(x.a) !== null && isEmpty(x.n))) need('PRJ_CAPEX', 'Укажите название каждой статьи'); break;
+    case 'toggle': {
+      if (!u[it.key]) { if (it.codes.some(c => !gState(c).hidden && gState(c).required)) need(null, 'Выберите ответ'); break; }
+      (it.subs || [it.sub]).forEach(c => { if (reqEmpty(c)) need(c); }); break;
+    }
+    case 'cpx': if (!cpxMonths()) { need(null, 'Сначала укажите самый поздний срок готовности'); break; }
+      for (let k = 1; k <= cpxMonths(); k++) if (reqEmpty('CPX_M' + k)) need('CPX_M' + k, `Укажите оплату в месяце ${k} (если оплат нет — 0)`); break;
+    case 'equity': if (reqEmpty('EQ_SHARE')) need('EQ_SHARE', num('PRJ_CAPEX') ? null : 'Сначала заполните бюджет на шаге 4'); break;
+    case 'tranches': for (let k = 1; k <= trCount(); k++) {
+      // клиент выбрал n частей — у каждой нужны месяц и сумма (части 1–${TR_MIN} обязательны и по формулам G)
+      if (isEmpty(val(`TR${k}_M`)) && !RAW['f:' + `TR${k}_M`]) need(`TR${k}_M`, `Укажите месяц получения части ${k}`);
+      if (isEmpty(val(`TR${k}_S`)) && !RAW['u:tr:' + k]) need(`TR${k}_S`, num('FIN_AMOUNT') ? `Укажите сумму части ${k}` : 'Сначала укажите сумму финансирования');
+    } break;
+    case 'accr': if (!u.accr) need(null, 'Выберите ответ'); else if (reqEmpty('ACCR_M')) need('ACCR_M'); break;
+    case 'ramp': for (let k = 1; k <= 6; k++) if (reqEmpty('RAMP_' + k)) { need('RAMP_' + k, 'Заполните все 6 месяцев или выберите шаблон'); break; } break;
+    case 'seas': if (!u.seas) need(null, 'Выберите ответ'); else for (let k = 1; k <= 12; k++) if (reqEmpty('SEAS_' + k)) { need('SEAS_' + k, 'Заполните все 12 месяцев'); break; } break;
+    case 'plan': { const h = planHorizon(); let miss = 0; for (let i = 0; i < h; i++) if (S.plan[i][0] === null || S.plan[i][1] === null) miss++;
+      if (miss) need(null, `Заполните выручку и постоянные расходы за все ${h} мес. Не заполнено строк: ${miss}`); break; }
+    case 'debts': if (!u.debts) need(null, 'Выберите ответ');
+      else if (u.debts === 'yes' && !S.plan.some(r => numv(r[2]) !== null)) need(null, 'Укажите платежи хотя бы за один месяц или выберите «Нет»'); break;
+    case 'sched': if (!S.sched.some(r => r.some(x => x !== null))) need(null, 'Заполните график: месяц и сумму погашения'); break;
+  }
+  return out;
+}
+function fieldKind(code) { const f = SCHEMA.byCode[code]; return f.options || CHOICE_FALLBACK[code] ? 'choice' : f.kind; }
+const fieldOptions = code => SCHEMA.byCode[code].options || CHOICE_FALLBACK[code];
+
+/* Горизонт плана по месяцам: готовность + выход на план + срок финансирования + полгода, не больше 72. */
+const planNeed = (inv, grace, serv) => Math.max(1, Math.min(LAYOUT.planMonths, Math.round(inv + grace + serv + CONFIG.PLAN_TAIL_M)));
+function planHorizon() { return planNeed(num('INV_M') || 0, num('GRACE_M') || 0, num('SERV_M') ?? CONFIG.PLAN_DEFAULT_SERV_M); }
+
+/* =====================================================================
+   Проверка ввода
+   ===================================================================== */
+function innValid(s) {
+  s = String(s ?? '').trim();
+  if (!/^(\d{10}|\d{12})$/.test(s)) return 'format';
+  if (!VALIDATION.INN_CHECKSUM) return 'ok';
+  const d = s.split('').map(Number), ctl = w => w.reduce((a, k, i) => a + k * d[i], 0) % 11 % 10;
+  if (d.length === 10) return ctl([2, 4, 10, 3, 5, 9, 4, 6, 8]) === d[9] ? 'ok' : 'sum';
+  return ctl([7, 2, 4, 10, 3, 5, 9, 4, 6, 8]) === d[10] && ctl([3, 7, 2, 4, 10, 3, 5, 9, 4, 6, 8]) === d[11] ? 'ok' : 'sum';
+}
+const INN_MSG = { format: 'ИНН — 10 цифр для организации или 12 для ИП, без пробелов и букв', sum: 'В ИНН ошибка: не сходится контрольная цифра. Сверьте ИНН с выпиской из ЕГРЮЛ' };
+function phoneValid(s) { const n = String(s).replace(/\D/g, '').length; return /^[\d\s()+\-]+$/.test(String(s).trim()) && n >= VALIDATION.PHONE_DIGITS_MIN && n <= VALIDATION.PHONE_DIGITS_MAX; }
+function fieldType(f) {
+  if (f.kind !== 'num') return f.kind;
+  if (f.pct) return 'pct';
+  for (const [t, re] of Object.entries(VALIDATION.UNITS)) if (re.test(f.unit)) return t;
+  return 'nonneg';
+}
+const DERIVED_PCT = c => c === 'EQ_SHARE' || /^CPX_M\d$/.test(c) || /^TR\d_S$/.test(c); // вводятся суммами, а не %
+
+/* Все сообщения: [{level:'error'|'warn', item, code?, msg, step}] */
+function validateAll() {
+  const out = [], V = VALIDATION;
+  const add = (level, item, msg, code) => out.push({ level, item, code, msg, step: STEP_OF_ITEM[item] });
+  const at = (code, level, msg) => add(level, ITEM_OF_CODE[code], msg, code);
+  // ошибки формата ввода (текст не принят)
+  Object.entries(RAW).forEach(([k, r]) => { if (r.item && ITEM_BY_ID[r.item] && itemVisible(ITEM_BY_ID[r.item])) add('error', r.item, r.err, r.code); });
+  // формат и диапазон полей
+  SCHEMA.fields.forEach(f => {
+    const c = f.code; if (!ITEM_OF_CODE[c] || !shown(c) || RAW['f:' + c]) return;
+    const v = S.values[c]; if (isEmpty(v)) return;
+    if (f.kind === 'num') {
+      if (typeof v !== 'number' || !isFinite(v)) return at(c, 'error', 'Введите число: например, 12,5');
+      switch (fieldType(f)) {
+        case 'pct': {
+          if (DERIVED_PCT(c)) break;
+          const x = +(v * 100).toPrecision(12);
+          if (x < V.PCT_MIN || x > V.PCT_MAX) at(c, 'error', `Введите в процентах от ${V.PCT_MIN} до ${V.PCT_MAX}: например, 20`);
+          else if (x > 0 && x < V.PCT_WARN_FRACTION_BELOW) at(c, 'warn', `Похоже, вы ввели долю. Укажите в процентах: ${fv(x * 100)}`);
+          if (c === V.VAR_SHARE_CODE && v > V.VAR_SHARE_WARN_ABOVE) at(c, 'warn', `Проверьте: переменные расходы больше ${fv(V.VAR_SHARE_WARN_ABOVE * 100)}% выручки`);
+          break;
+        }
+        case 'mln': {
+          if (v < V.MLN_MIN && !V.NEGATIVE_ALLOWED.includes(c)) at(c, 'error', 'Сумма не может быть отрицательной');
+          else if (Math.abs(v) > V.MLN_MAX) at(c, 'error', `Сумма в млн ₽ — не больше ${fv(V.MLN_MAX)}. Например, 50 млн ₽ — это 50`);
+          else if (Math.abs(v) > V.MLN_WARN_ABOVE) at(c, 'warn', 'Суммы указываются в миллионах рублей. Например, 50 млн ₽ — это 50');
+          break;
+        }
+        case 'rub': if (v < 0) at(c, 'error', 'Средний чек не может быть отрицательным'); else if (v < V.RUB_WARN_BELOW) at(c, 'warn', 'Средний чек — в рублях, а не в тысячах. Например, 450'); break;
+        case 'calMonth': if (!isInt(v) || v < V.CAL_MONTH_MIN || v > V.CAL_MONTH_MAX) at(c, 'error', 'Номер месяца — целое число от 1 до 12'); break;
+        case 'months': if (v < 0) at(c, 'error', 'Срок не может быть отрицательным'); else if (!isInt(v)) at(c, 'error', 'Срок в месяцах — целое число: например, 6'); break;
+        case 'years': if (v < 0 || v > V.YEARS_MAX) at(c, 'error', `Срок в годах — от 0 до ${V.YEARS_MAX}, можно с дробью: например, 3,5`); break;
+        case 'days': case 'count': if (v < 0 || !isInt(v)) at(c, 'error', 'Введите целое число не меньше 0: например, 30'); break;
+        default: if (v < 0) at(c, 'error', 'Число не может быть отрицательным');
+      }
+    } else if (c === 'EMIT_INN') { const r = innValid(v); if (r !== 'ok') at(c, 'error', INN_MSG[r]); }
+    else if (c === 'EMIT_OKVED') { if (!V.OKVED_RE.test(String(v).trim())) at(c, 'error', 'Код ОКВЭД — в формате 00.00 или 00.00.0: например, 56.10'); }
+  });
+  // контакт
+  { const c = contactView();
+    if (String(c.phone || '').trim() && !phoneValid(c.phone)) add('error', 'contact', 'Проверьте телефон: 10–11 цифр, например +7 900 123-45-67', 'KONTAKT:phone');
+    if (String(c.email || '').trim() && !V.EMAIL_RE.test(String(c.email).trim())) add('error', 'contact', 'Проверьте e-mail: например, name@mail.ru', 'KONTAKT:email'); }
+  // согласованность
+  const n = c => (shown(c) && !RAW['f:' + c] ? numv(effValue(c)) : null);
+  const funds = n('EMIT_FUNDS'), bor = n('EMIT_FUNDS_BORROWED'), sub = n('EMIT_FUNDS_SUB'), capex = num('PRJ_CAPEX'), vat = n('CAPEX_VAT');
+  const inv = n('INV_M'), lsd = n('LSD_M'), grace = n('GRACE_M'), serv = n('SERV_M'), io = n('IO_M'), accr = n('ACCR_M'), lease = n('LEASE_M'), fin = n('FIN_AMOUNT');
+  if (bor !== null && funds !== null && bor > funds + V.EPS) at('EMIT_FUNDS_BORROWED', 'error', `Заёмных не может быть больше, чем всех денег для проекта (${fv(funds)} млн ₽). Исправьте одну из сумм`);
+  if (sub !== null && bor !== null && sub > bor + V.EPS) at('EMIT_FUNDS_SUB', 'error', `Эта часть не может быть больше всех заёмных (${fv(bor)} млн ₽)`);
+  if (vat !== null && capex !== null && vat > 0 && vat >= capex - V.EPS) at('CAPEX_VAT', 'error', `НДС должен быть меньше всего бюджета (${fv(capex)} млн ₽)`);
+  if (lsd !== null && inv !== null && lsd < inv - V.EPS) at('LSD_M', 'error', `Самый поздний срок не может быть раньше планового: объект готов через ${fv(inv)} мес.`);
+  if (io !== null && serv !== null && io >= serv - V.EPS) at('IO_M', 'error', `Период, когда платите только проценты, должен быть короче срока финансирования (${fv(serv)} мес.)`);
+  if (accr !== null && serv !== null && accr > serv + V.EPS && U().accr === 'split') at('ACCR_M', 'error', `Не больше срока финансирования (${fv(serv)} мес.)`);
+  { const eq = num('EQ_SHARE'); if (eq !== null && eq > 1 + V.EPS) at('EQ_SHARE', 'error', `Собственных денег не может быть больше бюджета (${fv(capex)} млн ₽)`); }
+  // транши: порядок, предельный срок, сумма
+  { let prev = null, any = false;
+    for (let k = 1; k <= trCount(); k++) {
+      const m = numv(val(`TR${k}_M`)), s = numv(val(`TR${k}_S`)); if (s !== null) any = true;
+      if (m === null) continue;
+      if (!isInt(m) || m < 1) at(`TR${k}_M`, 'error', `Месяц части ${k} — целое число от 1`);
+      if (prev && m <= prev.m) at(`TR${k}_M`, 'error', m === prev.m ? `Месяц части ${k} совпадает с частью ${prev.k}. Укажите разные месяцы`
+        : `Месяцы идут по возрастанию: часть ${k} (месяц ${fv(m)}) не может быть раньше части ${prev.k} (месяц ${fv(prev.m)})`);
+      if (inv !== null && m > inv + V.EPS) at(`TR${k}_M`, 'error', `Деньги нужно получить до запуска объекта (месяц ${fv(inv)})`);
+      prev = { k, m };
+    }
+    if (any && fin) { const sum = Array.from({ length: trCount() }, (_, i) => numv(val(`TR${i + 1}_S`)) || 0).reduce((a, b) => a + b, 0);
+      if (Math.abs(sum - 1) >= V.SHARE_EPS) add('error', 'tranches', `Части в сумме ${fmtMln(sum * fin)} млн ₽, а сумма финансирования — ${fmtMln(fin)} млн ₽. Разница: ${fmtMln((1 - sum) * fin)} млн ₽`); } }
+  // график оплат бюджета = бюджету
+  { const m = cpxMonths(), shares = Array.from({ length: m }, (_, i) => numv(val('CPX_M' + (i + 1))));
+    if (capex && shares.some(x => x !== null)) { const sum = shares.reduce((a, b) => a + (b || 0), 0);
+      if (Math.abs(sum - 1) >= V.SHARE_EPS) add('error', 'cpx', `Оплаты по месяцам в сумме ${fmtMln(sum * capex)} млн ₽, а бюджет — ${fmtMln(capex)} млн ₽. Разница: ${fmtMln((1 - sum) * capex)} млн ₽`); }
+    for (let k = 1; k <= m; k++) { const s = numv(val('CPX_M' + k)); if (s !== null && s < 0) at('CPX_M' + k, 'error', `Оплата в месяце ${k} не может быть отрицательной`); } }
+  // выход на план
+  if (itemVisible(ITEM_BY_ID.ramp)) for (let k = 2; k <= 6; k++) { const a = numv(val('RAMP_' + (k - 1))), b = numv(val('RAMP_' + k));
+    if (a !== null && b !== null && b < a - V.EPS) at('RAMP_' + k, 'error', `Выход на план не может снижаться: в месяце ${k} (${fv(b * 100)}%) меньше, чем в месяце ${k - 1} (${fv(a * 100)}%)`); }
+  // сезонность
+  if (itemVisible(ITEM_BY_ID.seas) && U().seas === 'yes') { const xs = Array.from({ length: 12 }, (_, i) => numv(val('SEAS_' + (i + 1))));
+    xs.forEach((x, i) => { if (x !== null && x < 0) at('SEAS_' + (i + 1), 'error', 'Коэффициент не может быть отрицательным'); });
+    if (xs.every(x => x !== null)) { const avg = xs.reduce((a, b) => a + b, 0) / 12;
+      if (Math.abs(avg - 1) >= V.SEAS_EPS) add('error', 'seas', `Среднее по 12 месяцам должно быть 1,0, сейчас ${avg.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}. Поднимите слабые месяцы или опустите сильные`); } }
+  // план по месяцам
+  if (isMonthly()) {
+    S.plan.forEach((r, i) => [0, 1].forEach(j => { if (numv(r[j]) !== null && r[j] < 0) add('error', 'plan', `Месяц ${i + 1}: ${j ? 'расходы' : 'выручка'} не могут быть отрицательными`); }));
+    if (serv !== null && inv !== null && grace !== null) { const need = planNeed(inv, grace, serv);
+      let filled = 0; while (filled < S.plan.length && S.plan[filled][0] !== null && S.plan[filled][1] !== null) filled++;
+      if (filled < need) at('SERV_M', 'error', `План по месяцам заполнен на ${filled} мес., а нужен на ${need} (готовность ${fv(inv)} + выход на план ${fv(grace)} + срок ${fv(serv)} + ${CONFIG.PLAN_TAIL_M} мес. после${need === LAYOUT.planMonths ? `, но не больше ${LAYOUT.planMonths}` : ''}). Дополните план на шаге 5 или уменьшите срок`); }
+  }
+  if (U().debts === 'yes') S.plan.forEach((r, i) => { if (numv(r[2]) !== null && r[2] < 0) add('error', 'debts', `Месяц ${i + 1}: платёж не может быть отрицательным`); });
+  // свой график погашения
+  if (val('SCHED_TYPE') === V_CUSTOM) {
+    let pm = null, any = false, sum = 0;
+    S.sched.forEach((r, i) => {
+      const [m, s] = r, row = `Строка ${i + 1}`;
+      if (m === null && s === null) return; any = true; sum += numv(s) || 0;
+      if (m === null) add('error', 'sched', `${row}: укажите месяц`);
+      else { if (!isInt(m) || m < 1) add('error', 'sched', `${row}: месяц — целое число от 1`);
+        if (pm !== null && m <= pm) add('error', 'sched', `${row}: месяцы идут по возрастанию, без повторов (выше — ${fv(pm)})`);
+        if (serv !== null && m > serv + V.EPS) add('error', 'sched', `${row}: месяц ${fv(m)} позже срока финансирования (${fv(serv)} мес.)`); pm = m; }
+      if (s === null) add('error', 'sched', `${row}: укажите сумму`); else if (s < 0) add('error', 'sched', `${row}: сумма не может быть отрицательной`);
+    });
+    if (any && fin !== null && Math.abs(sum - fin) >= V.MONEY_EPS) add('error', 'sched', `Погашения в сумме ${fmtMln(sum)} млн ₽, а сумма финансирования — ${fmtMln(fin)} млн ₽. Разница: ${fmtMln(fin - sum)} млн ₽`);
+  }
+  // подсказка: право на площадку короче срока проекта
+  if (lease !== null && inv !== null && grace !== null && serv !== null && lease < inv + grace + serv - V.EPS)
+    at('LEASE_M', 'warn', `Право на площадку (${fv(lease)} мес.) заканчивается раньше, чем срок проекта: готовность + выход на план + срок финансирования = ${fv(inv + grace + serv)} мес.`);
+  return out;
+}
+/* Проверки листа «Анкета» (сумма долей, сезонность, план, график) — для полноты шага. */
+function failingChecks() { return SCHEMA.checks.filter(ch => evalStatus(ch.ast) === 'заполните'); }
+function stepState(i) {
+  const s = STEPS[i]; if (s.id === 'final') return { missing: [], errors: [], ok: true };
+  const missing = [], errors = validateAll().filter(x => x.level === 'error' && x.step === i);
+  s.items.forEach(it => { if (itemVisible(it)) itemMissing(it).forEach(m => missing.push(Object.assign({ item: it.id }, m))); });
+  // проверки шаблона, чьи поля на этом шаге (на случай, если правило формы их не поймало)
+  const extra = failingChecks().filter(ch => {   // проверка относится к шагу, где вводится последнее из её полей
+    const steps = ch.codes.map(c => STEP_OF_ITEM[ITEM_OF_CODE[c]]).filter(x => x !== undefined);
+    if (ch.otherSheet === LAYOUT.planSheet) steps.push(STEP_OF_ITEM.plan);
+    if (ch.otherSheet === LAYOUT.schedSheet) steps.push(STEP_OF_ITEM.sched);
+    return steps.length && Math.max(...steps) === i;
+  });
+  const ok = !missing.length && !errors.length && !extra.length;
+  return { missing, errors, extra, ok };
+}
+const allStepsOk = () => STEPS.slice(0, LAST).every((s, i) => stepState(i).ok);
+
+/* =====================================================================
+   Отрисовка
+   ===================================================================== */
+const unitOf = code => { const f = SCHEMA.byCode[code]; if (f.pct) return '%'; if (code === 'UNITS_SS') return 'тыс. в мес.'; return f.unit === 'коэф.' ? '' : f.unit; };
+function numDisplay(code) {
+  if (RAW['f:' + code]) return RAW['f:' + code].raw;
+  const v = S.values[code]; if (isEmpty(v)) return '';
+  if (typeof v !== 'number') return String(v);
+  return SCHEMA.byCode[code].pct ? fmtNum(v * 100, 4) : fmtNum(v, 6);
+}
+function numInput(code, attrs = '') {
+  return `<input type="text" class="numin" inputmode="decimal" autocomplete="off" data-f="${code}" data-code="${code}" value="${esc(numDisplay(code))}" ${attrs}>`;
+}
+function uInput(key, value, code, attrs = '') {
+  const r = RAW['u:' + key], off = !shareKeyBase(key);
+  return `<input type="text" class="numin" inputmode="decimal" autocomplete="off" data-u="${esc(key)}" ${code ? `data-code="${code}"` : ''} value="${esc(r ? r.raw : fmtNum(value, 2))}" ${off ? 'disabled' : ''} ${attrs}>`;
+}
+/* Доля рядом с суммой: только для чтения, пересчитывается при вводе суммы и при смене базы. */
+const fmtPct = s => s === 0 ? '0' : (s * 100).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function shareText(key) { const s = numv(val(shareKeyCode(key))); return !shareKeyBase(key) || s === null ? '—' : fmtPct(s); }
+const shareOut = (key, label) => `<input type="text" class="share" readonly tabindex="-1" data-share="${esc(key)}" value="${esc(shareText(key))}" aria-label="${esc(label)}: доля, %"><span class="unit">%</span>`;
+const baseHint = (g, txt) => `<p class="ex base-hint" data-basehint="${g}">${esc(txt)}</p>`;
+function choiceHtml(code, view) {
+  const v = S.values[code], opts = fieldOptions(code);
+  if (view === 'cards') return `<div class="cards" role="radiogroup">${opts.map(o => { const l = (OPT[code] || {})[o] || [o];
+    return `<button type="button" class="card-opt${v === o ? ' on' : ''}" role="radio" aria-checked="${v === o}" data-f="${code}" data-opt="${esc(o)}"><b>${esc(l[0])}</b>${l[1] ? `<span>${esc(l[1])}</span>` : ''}</button>`; }).join('')}</div>`;
+  return `<div class="chips" role="radiogroup" ${view === 'list' ? 'style="flex-direction:column;align-items:flex-start"' : ''}>${opts.map(o =>
+    `<button type="button" class="chip${v === o ? ' on' : ''}" role="radio" aria-checked="${v === o}" data-f="${code}" data-opt="${esc(o)}">${esc(optLabel(code, o))}</button>`).join('')}</div>`;
+}
+function yesNo(key, cur) {
+  return `<div class="chips" role="radiogroup">${[['yes', 'Да'], ['no', 'Нет']].map(([k, t]) =>
+    `<button type="button" class="chip${cur === k ? ' on' : ''}" role="radio" aria-checked="${cur === k}" data-t="${key}" data-opt="${k}">${t}</button>`).join('')}</div>`;
+}
+const optTag = code => (gState(code).required ? '' : '<span class="opt-tag">необязательно</span>');
+const exHtml = t => (t ? `<div class="ex">${esc(t)}</div>` : '');
+function fieldInner(code, view) {
+  const k = fieldKind(code), t = TXT[code] || {};
+  if (k === 'choice') return choiceHtml(code, view);
+  if (k === 'num') return `<div class="inrow">${numInput(code, `id="in_${code}"`)}<span class="unit">${esc(unitOf(code))}</span></div>${exHtml(t.ex)}`;
+  const long = ['PRJ_TYPE', 'BUSINESS_TYPE', 'ENSURE', 'PRJ_NAME'].includes(code);
+  return `${long ? `<textarea rows="1" id="in_${code}" data-f="${code}" data-code="${code}">${esc(val(code) ?? '')}</textarea>`
+    : `<input type="text" id="in_${code}" data-f="${code}" data-code="${code}" value="${esc(val(code) ?? '')}" autocomplete="off" ${code === 'EMIT_INN' ? 'inputmode="numeric"' : ''}>`}${exHtml(t.ex)}`;
+}
+function itemHtml(it) {
+  const u = U(), t = TXT[it.code] || {};
+  let body = '';
+  switch (it.type) {
+    case 'note': body = `<p class="lead" style="margin:0">${esc(it.text)}</p>`; break;
+    case 'field': body = fieldKind(it.code) === 'choice' ? `<span class="q" id="q_${it.code}">${esc(t.q)}${optTag(it.code)}</span>${fieldInner(it.code, it.view).replace('role="radiogroup"', `role="radiogroup" aria-labelledby="q_${it.code}"`)}`
+      : `<label class="q" for="in_${it.code}">${esc(t.q)}${optTag(it.code)}</label>${fieldInner(it.code, it.view)}`; break;
+    case 'contact': { const c = contactView();
+      body = `<span class="q">Контактное лицо</span><div class="rows" style="max-width:520px">
+        <input type="text" data-c="name" data-code="KONTAKT:name" value="${esc(c.name)}" placeholder="Имя и фамилия" aria-label="Имя и фамилия" autocomplete="name">
+        <input type="text" data-c="phone" data-code="KONTAKT:phone" value="${esc(c.phone)}" placeholder="Телефон" aria-label="Телефон" inputmode="tel" autocomplete="tel">
+        <input type="text" data-c="email" data-code="KONTAKT:email" value="${esc(c.email)}" placeholder="E-mail" aria-label="E-mail" inputmode="email" autocomplete="email"></div>
+        ${exHtml('Например: Анна Петрова, +7 900 123-45-67, anna@company.ru. Нужен хотя бы телефон или e-mail')}`; break; }
+    case 'start': { const cur = startView(), opts = startOptions();
+      body = `<label class="q" for="startSel">${esc(TXT.START_MONTH.q)}</label><select id="startSel" data-start data-code="START_MONTH" style="max-width:260px">
+        <option value="">Выберите месяц</option>${opts.map(o => `<option value="${o.y}-${o.m}" ${cur === `${o.y}-${o.m}` ? 'selected' : ''}>${MONTHS[o.m - 1]} ${o.y}</option>`).join('')}</select>`; break; }
+    case 'capex': { const items = capexView();
+      body = `<span class="q">${esc(TXT.PRJ_CAPEX.q)}</span>
+        <p class="ex" style="margin-top:0">Оборудование, ремонт, оснащение, нематериальные активы (НМА: программы, лицензии, права) — всё, что станет имуществом компании. Например: оборудование — 32, ремонт — 22.</p>
+        <div class="rows">${items.map((x, i) => `<div class="row"><input type="text" data-cap="${i}" data-capk="n" value="${esc(x.n)}" placeholder="Статья" aria-label="Статья ${i + 1}">
+          <input type="text" class="numin" inputmode="decimal" data-cap="${i}" data-capk="a" data-code="PRJ_CAPEX" value="${esc(RAW['u:cap:' + i] ? RAW['u:cap:' + i].raw : fmtNum(x.a))}" placeholder="млн ₽" aria-label="Сумма статьи ${i + 1}, млн ₽">
+          <button type="button" class="btn small" data-act="capDel" data-i="${i}" aria-label="Удалить статью ${i + 1}" ${items.length < 2 ? 'disabled' : ''}>✕</button></div>`).join('')}</div>
+        <div class="inrow" style="margin-top:8px"><button type="button" class="btn small" data-act="capAdd">+ Добавить статью</button></div>
+        <div class="total">Итого бюджет: <b data-total="capex">${fmtMln(num('PRJ_CAPEX'))}</b> млн ₽</div>`; break; }
+    case 'toggle': {
+      const subs = it.subs || [it.sub];
+      body = `<span class="q">${esc(it.q)}</span>${yesNo(it.key, u[it.key])}
+        ${u[it.key] === 'yes' ? subs.map(c => `<div class="sub"><label class="q" for="in_${c}">${esc(it.subQ && c === it.sub ? it.subQ : TXT[c].q)}</label>
+          <div class="inrow">${numInput(c, `id="in_${c}"`)}<span class="unit">${esc(unitOf(c))}</span></div>${exHtml(it.subEx && c === it.sub ? it.subEx : TXT[c].ex)}</div>`).join('') : ''}`; break; }
+    case 'cpx': { const m = cpxMonths();
+      body = `<span class="q">Сколько из бюджета вы оплатите в каждом месяце</span>
+        <p class="ex" style="margin-top:0">Месяц 1 — месяц получения денег. Месяцев столько, сколько указано в самом позднем сроке готовности (не больше ${CONFIG.CPX_MONTHS_MAX}). Если в месяце оплат нет — 0.</p>
+        ${m ? `<div class="rows">${Array.from({ length: m }, (_, i) => `<div class="row m"><span class="lbl">Месяц ${i + 1}</span>${uInput('cpx:' + (i + 1), cpxAmtView(i + 1), 'CPX_M' + (i + 1), `aria-label="Оплата в месяце ${i + 1}, млн ₽"`)}<span class="unit">млн ₽</span>${shareOut('cpx:' + (i + 1), `Месяц ${i + 1}`)}</div>`).join('')}</div>
+          ${baseHint('cpx', 'Сначала заполните бюджет')}<div class="total" data-sum="cpx"></div>`
+          : '<p class="muted">Сначала укажите самый поздний срок готовности выше.</p>'}`; break; }
+    case 'equity':
+      body = `<label class="q" for="in_eq">Сколько собственных денег вы вкладываете в объект</label>
+        <div class="inrow">${uInput('eq', eqAmtView(), 'EQ_SHARE', 'id="in_eq"')}<span class="unit">млн ₽</span>${shareOut('eq', 'Собственные деньги')}<span class="unit">от бюджета</span></div>
+        ${baseHint('cpx', 'Сначала заполните бюджет на шаге 4')}${exHtml('Например: 15')}`; break;
+    case 'tranches': { const n = trCount();
+      body = `<span class="q">На сколько частей разделить получение денег</span>
+        <div class="chips" role="radiogroup">${Array.from({ length: CONFIG.TRANCHES_MAX - TR_MIN + 1 }, (_, i) => i + TR_MIN).map(k =>
+          `<button type="button" class="chip${n === k ? ' on' : ''}" role="radio" aria-checked="${n === k}" data-trn="${k}">${k}</button>`).join('')}</div>
+        <div class="rows" style="margin-top:12px">${Array.from({ length: n }, (_, i) => { const k = i + 1;
+          return `<div class="row m tr"><span class="lbl">Часть ${k}</span>
+            <div class="inrow">${numInput(`TR${k}_M`, `placeholder="месяц" aria-label="Часть ${k}: месяц получения" style="max-width:110px"`)}</div>
+            ${uInput('tr:' + k, trAmtView(k), `TR${k}_S`, `placeholder="млн ₽" aria-label="Часть ${k}: сумма, млн ₽"`)}<span class="unit">млн ₽</span>${shareOut('tr:' + k, `Часть ${k}`)}</div>`; }).join('')}</div>
+        ${baseHint('tr', 'Сначала укажите сумму финансирования')}
+        <div class="ex">Месяц — номер месяца от получения денег; части идут по возрастанию и не позже месяца готовности объекта${num('INV_M') !== null ? ` (${fmtNum(num('INV_M'))})` : ''}.</div>
+        <div class="inrow" style="margin-top:8px"><button type="button" class="btn small" data-act="trAuto">Распределить по графику оплат</button></div>
+        <div class="total" data-sum="tr"></div>`; break; }
+    case 'accr':
+      body = `<span class="q">Проценты за период до начала выплат погасить</span>
+        <div class="chips" role="radiogroup">${[['first', 'В первый месяц выплат'], ['split', 'Равными частями за несколько месяцев']].map(([k, tx]) =>
+          `<button type="button" class="chip${u.accr === k ? ' on' : ''}" role="radio" aria-checked="${u.accr === k}" data-t="accr" data-opt="${k}">${tx}</button>`).join('')}</div>
+        ${u.accr === 'split' ? `<div class="sub"><label class="q" for="in_ACCR_M">${esc(TXT.ACCR_M.q)}</label><div class="inrow">${numInput('ACCR_M', 'id="in_ACCR_M"')}<span class="unit">мес.</span></div>${exHtml(TXT.ACCR_M.ex)}</div>` : ''}`; break;
+    case 'ramp': { const cur = rampPreset();
+      body = `<span class="q">Какую долю плановой выручки объект получит в первые 6 месяцев после запуска</span>
+        <div class="chips" role="radiogroup">${Object.entries(CONFIG.RAMP_PRESETS).map(([k, p]) =>
+          `<button type="button" class="chip${cur === k ? ' on' : ''}" data-ramp="${k}">${esc(p.label)}</button>`).join('')}<button type="button" class="chip${cur === 'own' ? ' on' : ''}" data-ramp="own">Свой</button></div>
+        <div class="ramp">${it.codes.map((c, i) => `<div><label for="r${i}">Месяц ${i + 1}, %</label>${numInput(c, `id="r${i}"`)}</div>`).join('')}</div>
+        ${exHtml('Выберите шаблон и поправьте цифры, если нужно. 100% — объект вышел на план')}`; break; }
+    case 'seas':
+      body = `<span class="q">Есть ли у продаж сезонность?</span>${yesNo('seas', u.seas)}
+        ${u.seas === 'yes' ? `<div class="sub"><span class="q">Продажи в каждом календарном месяце относительно среднего</span>
+          <div class="seas">${it.codes.map((c, i) => `<div><label for="s${i}">${MONTHS[i]}</label>${numInput(c, `id="s${i}"`)}</div>`).join('')}</div>
+          ${exHtml('1 — обычный месяц, 1,2 — на 20% выше среднего, 0,8 — на 20% ниже. Среднее за год — 1,0')}<div class="total" data-total="seas"></div></div>` : ''}`; break;
+    case 'plan': { const h = planHorizon();
+      body = `<span class="q">План по месяцам</span>
+        <p class="ex" style="margin-top:0">Укажите прогноз на весь срок и ещё полгода после. Месяц 1 — месяц получения денег. Выручка с НДС и постоянные расходы — в млн ₽.
+        Строк ${h}: готовность + выход на план + ${num('SERV_M') === null ? `срок финансирования (пока ${CONFIG.PLAN_DEFAULT_SERV_M} мес., уточните на шаге 6)` : 'срок финансирования'} + ${CONFIG.PLAN_TAIL_M} мес.${h === LAYOUT.planMonths ? `, но не больше ${LAYOUT.planMonths}` : ''}.
+        Можно вставить из Excel: скопируйте две колонки и вставьте в первую ячейку.</p>
+        ${gridHtml('plan', [0, 1], ['Выручка с НДС, млн ₽', 'Постоянные расходы, млн ₽'], h)}`; break; }
+    case 'debts': { const rows = Math.min(LAYOUT.planMonths, Math.max(planHorizon(), U().debtRows || 0, lastFilled(2)));
+      body = `<span class="q">Есть ли у компании другие кредиты или займы, по которым будут платежи в эти месяцы?</span>${yesNo('debts', u.debts)}
+        ${u.debts === 'yes' ? `<div class="sub"><span class="q">Платежи по ним по месяцам (долг и проценты)</span>
+          <p class="ex" style="margin-top:0">Месяц 1 — месяц получения денег. Можно вставить колонку из Excel.</p>
+          ${gridHtml('plan', [2], ['Платёж, млн ₽'], rows)}
+          ${rows < LAYOUT.planMonths ? `<button type="button" class="btn small" data-act="debtMore" style="margin-top:8px">Показать ещё ${CONFIG.DEBT_ROWS_STEP} мес.</button>` : ''}</div>` : ''}`; break; }
+    case 'sched':
+      body = `<span class="q">Ваш график возврата долга</span>
+        <p class="ex" style="margin-top:0">Месяц — номер месяца от начала выплат; сумма — сколько долга погашаете в этот месяц (проценты платятся отдельно каждый месяц). Сумма погашений равна сумме финансирования.</p>
+        ${gridHtml('sched', [0, 1], ['Месяц выплаты', 'Погашение долга, млн ₽'], LAYOUT.schedRows, true)}`; break;
+  }
+  return `<div class="item" data-item="${esc(it.id)}">${body}<div class="msgs" data-msgs="${esc(it.id)}"></div></div>`;
+}
+function lastFilled(j) { let l = 0; S.plan.forEach((r, i) => { if (r[j] !== null) l = i + 1; }); return l; }
+function gridHtml(g, cols, heads, rows, numbered) {
+  const arr = g === 'plan' ? S.plan : S.sched;
+  return `<div class="tbl-wrap"><table class="grid"><thead><tr><th>${numbered ? '№' : 'Месяц'}</th>${heads.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>
+    ${Array.from({ length: rows }, (_, i) => `<tr><td class="m">${i + 1}</td>${cols.map((j, x) => { const r = RAW[`g:${g}:${i}:${j}`];
+      return `<td><input inputmode="decimal" data-grid="${g}" data-i="${i}" data-j="${j}" value="${esc(r ? r.raw : fmtNum(arr[i][j]))}" aria-label="${numbered ? 'Строка' : 'Месяц'} ${i + 1}, ${esc(heads[x])}"></td>`; }).join('')}</tr>`).join('')}
+    </tbody><tfoot><tr><td>Итого</td>${cols.map(j => `<td data-gtot="${g}:${j}"></td>`).join('')}</tr></tfoot></table></div>`;
+}
+function rampPreset() {
+  const v = Array.from({ length: 6 }, (_, i) => numv(val('RAMP_' + (i + 1))));
+  if (v.every(x => x === null)) return U().ramp === 'own' ? 'own' : '';
+  for (const [k, p] of Object.entries(CONFIG.RAMP_PRESETS)) if (p.v.every((x, i) => v[i] !== null && Math.abs(v[i] * 100 - x) < 1e-6)) return k;
+  return 'own';
+}
+function docsFor(codes, onlyFilled) {
+  const seen = new Set(), out = [];
+  codes.forEach(c => {
+    const f = SCHEMA.byCode[c]; if (!f || !f.doc || !shown(c) || (onlyFilled && isEmpty(effValue(c)))) return;
+    f.doc.replace(/спонсора/gi, 'материнской компании').split(/,\s*/).map(d => d.trim()).filter(Boolean).forEach(d => {
+      const k = d.toLowerCase().replace(/^кп$/, 'коммерческие предложения'); if (seen.has(k)) return; seen.add(k);
+      out.push(d === 'КП' ? 'Коммерческие предложения' : d.charAt(0).toUpperCase() + d.slice(1));
+    });
+  });
+  return out;
+}
+const stepCodes = i => STEPS[i].items.filter(itemVisible).flatMap(it => it.codes || []);
+
+function renderNav() {
+  $('#stepNav').innerHTML = STEPS.map((s, i) => {
+    const can = i <= S.maxStep, ok = stepState(i).ok, done = i < S.maxStep && i !== S.step && ok;
+    const fix = S.maxStep === LAST && i < LAST && !ok; // режим редактирования: шаг стал неполным
+    return `<li><button type="button" data-goto="${i}" class="${i === S.step ? 'cur' : ''} ${done ? 'done' : ''} ${fix ? 'fix' : ''}" ${can ? '' : 'disabled'} ${i === S.step ? 'aria-current="step"' : ''} ${fix ? 'title="Нужно уточнить"' : ''}>
+      <span class="dot" aria-hidden="true">${fix ? '!' : done ? '✓' : i + 1}</span><span>${esc(s.title)}${fix ? '<span class="sr-only"> — нужно уточнить</span>' : ''}</span></button></li>`;
+  }).join('');
+}
+function renderStep() {
+  const s = STEPS[S.step], card = $('#stepCard');
+  if (s.id === 'final') { renderFinal(card); }
+  else {
+    const vis = s.items.filter(itemVisible);
+    const docs = docsFor(vis.flatMap(it => it.codes || []), false);
+    if (FIX_STEP !== S.step) FIX_STEP = null;
+    if (editMode() && (!EDIT_SNAP || EDIT_SNAP.step !== S.step)) EDIT_SNAP = { step: S.step, data: JSON.stringify({ values: S.values, ui: S.ui, plan: S.plan, sched: S.sched }) };
+    card.innerHTML = `<h2>${esc(s.title)}</h2>${s.lead ? `<p class="lead">${esc(s.lead)}</p>` : ''}
+      ${FIX_STEP === S.step ? '<p class="note bad fixnote" role="alert">Из-за изменения нужно уточнить здесь</p>' : ''}
+      ${vis.map(itemHtml).join('')}<div class="msgs" id="stepExtra"></div>
+      ${docs.length ? `<details class="docs"><summary>Какие документы понадобятся</summary><ul>${docs.map(d => `<li>${esc(d)}</li>`).join('')}</ul></details>` : ''}`;
+    card.querySelectorAll('textarea').forEach(autoGrow);
+    // ответы, которые уже есть при открытии шага, проверяем сразу
+    vis.forEach(it => { if ((it.codes || []).some(c => !isEmpty(val(c))) || it.type === 'plan' || it.type === 'sched' || it.type === 'debts') TOUCHED.add(it.id); });
+  }
+  const ed = editMode();
+  $('#btnPrev').disabled = S.step === 0 && !ed;
+  $('#btnPrev').textContent = ed ? 'Вернуться без изменений' : 'Назад';
+  $('#btnNext').textContent = ed ? 'Сохранить и вернуться к проверке' : 'Далее';
+  if (s.id === 'final') { EDIT_SNAP = null; FIX_STEP = null; }
+  $('#navBtns').classList.toggle('hidden', s.id === 'final' && false);
+  $('#btnNext').classList.toggle('hidden', s.id === 'final');
+  renderNav(); refresh();
+}
+function autoGrow(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 320) + 'px'; }
+
+/* Сообщения, итоги и состояние кнопки «Далее» — без перерисовки полей (чтобы не терять курсор). */
+function refresh() {
+  if (STEPS[S.step].id === 'final') return;
+  const iss = validateAll(), st = stepState(S.step), reveal = REVEAL.has(S.step);
+  document.querySelectorAll('#stepCard [data-msgs]').forEach(box => {
+    const id = box.dataset.msgs, it = ITEM_BY_ID[id], el = box.parentElement;
+    const mine = TOUCHED.has(id) || reveal ? iss.filter(x => x.item === id) : [];
+    const miss = reveal ? st.missing.filter(m => m.item === id) : [];
+    box.innerHTML = [...mine.filter(x => x.level === 'error').map(x => `<div class="m-err">${esc(x.msg)}</div>`),
+      ...miss.filter(m => !mine.some(x => x.code && x.code === m.code)).map(m => `<div class="m-err">${esc(m.msg)}</div>`),
+      ...mine.filter(x => x.level === 'warn').map(x => `<div class="m-warn">${esc(x.msg)}</div>`)].join('');
+    el.classList.toggle('need', !!miss.length);
+    el.querySelectorAll('[data-code]').forEach(inp => {
+      const code = inp.dataset.code;
+      const bad = mine.some(x => x.level === 'error' && x.code && (x.code === code)) || miss.some(m => m.code && (m.code === code || code.startsWith(m.code + ':')) && isEmpty(inp.value));
+      const w = !bad && mine.some(x => x.level === 'warn' && x.code === code);
+      inp.classList.toggle('invalid', bad); inp.classList.toggle('warned', w); inp.setAttribute('aria-invalid', bad ? 'true' : 'false');
+    });
+  });
+  document.querySelectorAll('#stepCard input[data-grid]').forEach(inp => {
+    const k = `g:${inp.dataset.grid}:${inp.dataset.i}:${inp.dataset.j}`, v = (inp.dataset.grid === 'plan' ? S.plan : S.sched)[+inp.dataset.i][+inp.dataset.j];
+    inp.classList.toggle('invalid', !!RAW[k] || (numv(v) !== null && v < 0) || (reveal && inp.dataset.grid === 'plan' && +inp.dataset.j < 2 && +inp.dataset.i < planHorizon() && v === null));
+  });
+  // итоги
+  const setT = (k, t) => { const el = document.querySelector(`[data-total="${k}"]`); if (el) el.textContent = t; };
+  setT('capex', fmtMln(num('PRJ_CAPEX'))); setT('capex2', fmtMln(num('PRJ_CAPEX'))); setT('fin', fmtMln(num('FIN_AMOUNT')));
+  // суммы и доли: поле доли, блокировка ввода без базы, строка «Итого: X из Y млн ₽ → Z %»
+  document.querySelectorAll('#stepCard input[data-share]').forEach(el => { el.value = shareText(el.dataset.share); });
+  document.querySelectorAll('#stepCard input[data-u]').forEach(el => { el.disabled = !shareKeyBase(el.dataset.u); });
+  for (const [g, G] of Object.entries(SHARE_GROUPS)) {
+    const base = G.base(), hint = document.querySelectorAll(`#stepCard [data-basehint="${g}"]`), tot = document.querySelector(`#stepCard [data-sum="${g}"]`);
+    hint.forEach(h => { h.hidden = !!base; });
+    if (!tot) continue;
+    if (!base) { tot.hidden = true; continue; }
+    const n = G.n(), amt = k => (g === 'cpx' ? cpxAmtView(k) : trAmtView(k));
+    const any = Array.from({ length: n }, (_, i) => amt(i + 1)).some(x => numv(x) !== null);
+    const x = Array.from({ length: n }, (_, i) => numv(amt(i + 1)) || 0).reduce((a, b) => a + b, 0);
+    const z = G.codes.slice(0, n).reduce((a, c) => a + (numv(val(c)) || 0), 0);
+    tot.hidden = false;
+    tot.innerHTML = `Итого: <b>${fmtMln(x)}</b> из <b>${fmtMln(base)}</b> млн ₽ → <b>${fmtPct(z)} %</b>`;
+    tot.classList.toggle('off', any && Math.abs(z - 1) >= VALIDATION.SHARE_EPS);
+  }
+  { const xs = Array.from({ length: 12 }, (_, i) => numv(val('SEAS_' + (i + 1)))).filter(x => x !== null);
+    setT('seas', xs.length ? `Среднее сейчас: ${(xs.reduce((a, b) => a + b, 0) / xs.length).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${xs.length < 12 ? ` (заполнено ${xs.length} из 12)` : ''}` : ''); }
+  document.querySelectorAll('[data-gtot]').forEach(el => { const [g, j] = el.dataset.gtot.split(':'); const arr = g === 'plan' ? S.plan : S.sched;
+    el.textContent = +j === 0 && g === 'sched' ? '' : fmtMln(arr.reduce((s, r) => s + (numv(r[+j]) || 0), 0)); });
+  const ex = $('#stepExtra'); if (ex) { ex.innerHTML = reveal && !st.missing.length && !st.errors.length ? st.extra.map(ch => `<div class="m-err">Проверьте: ${esc(ch.q)}</div>`).join('') : ''; }
+  $('#btnNext').setAttribute('aria-disabled', st.ok || editMode() ? 'false' : 'true');
+  const fx = $('#stepCard .fixnote'); if (fx) fx.hidden = st.ok;
+}
+
+/* ---------- шаг 7: проверка и отправка ---------- */
+function summaryRows(it) {
+  const u = U(), out = [], fmtCode = c => { const v = effValue(c); if (isEmpty(v)) return '—'; const f = SCHEMA.byCode[c];
+    if (typeof v === 'number') return f.pct ? fmtNum(+(v * 100).toFixed(2)) + '%' : `${fmtNum(v)} ${unitOf(c)}`.trim();
+    return fieldKind(c) === 'choice' ? optLabel(c, v) : String(v); };
+  switch (it.type) {
+    case 'note': break;
+    case 'field': out.push([TXT[it.code].s || TXT[it.code].q, fmtCode(it.code)]); break;
+    case 'contact': out.push(['Контакт', val('KONTAKT') || '—']); break;
+    case 'start': { const s = startView().split('-'); out.push(['Начало финансирования', s[1] ? `${MONTHS[+s[1] - 1]} ${s[0]}` : '—']); break; }
+    case 'capex': out.push(['Бюджет', `${fmtMln(num('PRJ_CAPEX'))} млн ₽`], ['Статьи', val('CAPEX_DESC') || '—']); break;
+    case 'toggle': out.push([it.q.replace(/\?$/, ''), u[it.key] === 'yes' ? 'Да' : u[it.key] === 'no' ? 'Нет' : '—']);
+      if (u[it.key] === 'yes') (it.subs || [it.sub]).forEach(c => out.push([(TXT[c] || {}).s || it.subQ || c, fmtCode(c)])); break;
+    case 'cpx': out.push(['Оплаты по месяцам', Array.from({ length: cpxMonths() }, (_, i) => `${i + 1}: ${fmtMln(cpxAmtView(i + 1))} млн ₽ (${shareText('cpx:' + (i + 1))} %)`).join('; ') || '—']); break;
+    case 'equity': out.push(['Собственные деньги', `${fmtMln(eqAmtView())} млн ₽ (${shareText('eq')} % бюджета)`]); break;
+    case 'tranches': out.push(['Части финансирования', Array.from({ length: trCount() }, (_, i) => `месяц ${fv(num(`TR${i + 1}_M`) ?? 0)} — ${fmtMln(trAmtView(i + 1))} млн ₽ (${shareText('tr:' + (i + 1))} %)`).join('; ')]); break;
+    case 'accr': out.push(['Проценты до начала выплат', u.accr === 'first' ? 'в первый месяц выплат' : u.accr === 'split' ? `за ${fmtCode('ACCR_M')}` : '—']); break;
+    case 'ramp': out.push(['Выход на план, % по месяцам', it.codes.map(c => fmtNum(+((num(c) || 0) * 100).toFixed(1))).join(' / ')]); break;
+    case 'seas': out.push(['Сезонность', u.seas === 'no' ? 'нет' : it.codes.map(c => fmtNum(num(c) ?? 0)).join(' / ')]); break;
+    case 'plan': out.push(['План по месяцам', `заполнен на ${lastFilled(0)} мес.; выручка всего ${fmtMln(S.plan.reduce((s, r) => s + (numv(r[0]) || 0), 0))} млн ₽`]); break;
+    case 'debts': out.push(['Другие кредиты и займы', u.debts === 'yes' ? `платежи всего ${fmtMln(S.plan.reduce((s, r) => s + (numv(r[2]) || 0), 0))} млн ₽` : u.debts === 'no' ? 'нет' : '—']); break;
+    case 'sched': out.push(['Свой график', S.sched.filter(r => r[0] !== null).map(r => `${fv(r[0])}: ${fmtMln(r[1])}`).join('; ') || '—']); break;
+  }
+  return out;
+}
+function renderFinal(card) {
+  const ok = allStepsOk(), errs = validateAll().filter(x => x.level === 'error');
+  const docs = docsFor(STEPS.slice(0, LAST).flatMap((s, i) => stepCodes(i)), true);
+  card.innerHTML = `<h2>Проверка и отправка</h2><p class="lead">Проверьте ответы. Чтобы поправить, нажмите «Изменить».</p>
+    ${STEPS.slice(0, LAST).map((s, i) => `<div class="sum-step" data-step="${i}"><h3><span>${i + 1}. ${esc(s.title)}${stepState(i).ok ? '' : ' <span class="m-err" style="font-size:14px;font-weight:400">— нужно дозаполнить</span>'}</span>
+      <button type="button" class="btn small" data-goto="${i}">Изменить</button></h3>
+      <dl>${s.items.filter(itemVisible).flatMap(summaryRows).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>`).join('')}
+    <details class="docs" open><summary>Какие документы понадобятся</summary><ul>${docs.map(d => `<li>${esc(d)}</li>`).join('') || '<li class="muted">—</li>'}</ul></details>
+    <h3>Скачать или отправить анкету</h3>
+    ${ok && !errs.length ? '' : '<p class="note bad">В анкете есть незаполненные ответы или ошибки. Вернитесь к отмеченному шагу. Чтобы продолжить позже, сохраните черновик кнопкой вверху.</p>'}
+    <div class="inrow"><button class="btn primary" type="button" id="btnSend" ${ok && !errs.length ? '' : 'disabled'}>Отправить анкету менеджеру</button>
+      <button class="btn" type="button" id="btnExport" ${ok && !errs.length ? '' : 'disabled'}>Скачать анкету (.xlsx)</button></div>
+    <p class="note hidden" id="sendNote" role="status" style="margin-top:12px"></p>
+    <p class="note" style="margin-top:16px">Анкета уйдёт на адрес ${esc(managerEmail())}. Подтверждающие документы отправьте менеджеру отдельно.</p>`;
+  $('#btnExport').onclick = () => doExport(false);
+  $('#btnSend').onclick = () => doSend();
+  if (ok && !errs.length) prepareSendFile();
+}
+
+/* =====================================================================
+   Ввод
+   ===================================================================== */
+function setRaw(key, raw, err, item, code) { if (err) RAW[key] = { raw, err, item, code }; else delete RAW[key]; }
+function inputNum(f, raw) {
+  const r = parseInputNum(raw, f.pct); setRaw('f:' + f.code, raw, r.err, ITEM_OF_CODE[f.code], f.code);
+  if (r.err) return;
+  S.values[f.code] = r.v === null ? null : f.pct ? +(r.v / 100).toPrecision(15) : r.v;
+  delete S.ui.forced[f.code];
+}
+function onInput(t) {
+  const u = U();
+  if (t.dataset.f) {
+    const f = SCHEMA.byCode[t.dataset.f];
+    if (f.code === 'FIN_AMOUNT') freezeAmounts('fin');
+    if (f.kind === 'num') inputNum(f, t.value); else S.values[f.code] = isEmpty(t.value) ? null : t.value;
+    if (t.tagName === 'TEXTAREA') autoGrow(t);
+  } else if (t.dataset.c) setContact(t.dataset.c, t.value);
+  else if (t.dataset.cap !== undefined) {
+    freezeAmounts('capex');
+    const items = capexView().map(x => Object.assign({}, x)), i = +t.dataset.cap;
+    if (t.dataset.capk === 'n') items[i].n = t.value;
+    else { const r = parseInputNum(t.value); setRaw('u:cap:' + i, t.value, r.err, 'capex', 'PRJ_CAPEX'); if (!r.err) items[i].a = r.v; }
+    commitCapex(items);
+  } else if (t.dataset.u) {
+    const key = t.dataset.u, r = parseInputNum(t.value), item = key === 'eq' ? 'equity' : key.startsWith('cpx') ? 'cpx' : 'tranches';
+    setRaw('u:' + key, t.value, r.err, item, t.dataset.code);
+    if (!r.err) {
+      if (key === 'eq') u.eqAmt = r.v;
+      else if (key.startsWith('cpx:')) { if (!u.cpxAmt) u.cpxAmt = Array.from({ length: 9 }, (_, i) => cpxAmtView(i + 1)); u.cpxAmt[+key.slice(4) - 1] = r.v; }
+      else if (key.startsWith('tr:')) { if (!u.trAmt) u.trAmt = Array.from({ length: 6 }, (_, i) => trAmtView(i + 1)); u.trAmt[+key.slice(3) - 1] = r.v; }
+    }
+  } else if (t.dataset.grid) {
+    const g = t.dataset.grid, i = +t.dataset.i, j = +t.dataset.j, r = parseInputNum(t.value);
+    setRaw(`g:${g}:${i}:${j}`, t.value, r.err, g === 'sched' ? 'sched' : j === 2 ? 'debts' : 'plan', null);
+    if (!r.err) (g === 'plan' ? S.plan : S.sched)[i][j] = r.v;
+  } else return false;
+  derive(); store.save(); return true;
+}
+// какие ответы меняют состав вопросов на шаге — после них перерисовываем шаг
+const RERENDER_CODES = new Set(['LSD_M', 'INV_M', 'GRACE_M', 'SERV_M', 'PRE_OPEX_M']);
+document.addEventListener('input', e => { if (SCHEMA && onInput(e.target)) refresh(); });
+document.addEventListener('change', e => {
+  const t = e.target; if (!SCHEMA) return;
+  const id = t.closest('[data-item]') && t.closest('[data-item]').dataset.item;
+  if (id) TOUCHED.add(id);
+  if (t.dataset.start !== undefined) { const [y, m] = t.value.split('-'); S.values.START_MONTH = m ? +m : null; U().startYear = y ? +y : undefined; }
+  applyRules(); store.save();
+  if (t.dataset.f && RERENDER_CODES.has(t.dataset.f)) setTimeout(rerenderKeepFocus, 0); else refresh();
+});
+document.addEventListener('focusout', e => { const it = e.target.closest && e.target.closest('[data-item]'); if (it && SCHEMA && !TOUCHED.has(it.dataset.item)) { TOUCHED.add(it.dataset.item); refresh(); } });
+function rerenderKeepScroll() { const y = window.scrollY; renderStep(); window.scrollTo(0, y); }
+function rerenderKeepFocus() { // после перерисовки вернуть курсор в то поле, куда перешёл клиент
+  const a = document.activeElement, keys = ['f', 'u', 'c', 'cap', 'capk', 'grid', 'i', 'j'];
+  const sel = a && a.dataset ? keys.filter(k => a.dataset[k] !== undefined).map(k => `[data-${k}="${CSS.escape(a.dataset[k])}"]`).join('') : '';
+  rerenderKeepScroll();
+  if (sel) { const n = document.querySelector('#stepCard ' + (a.tagName.toLowerCase()) + sel); if (n) n.focus({ preventScroll: true }); }
+}
+document.addEventListener('click', e => {
+  if (!SCHEMA) return;
+  const b = e.target.closest('button'); if (!b) return;
+  const u = U(), item = b.closest('[data-item]');
+  const act = (fn, post) => { fn(); if (item) TOUCHED.add(item.dataset.item); applyRules(); if (post) post(); store.save(); rerenderKeepScroll(); };
+  if (b.dataset.goto !== undefined) { const i = +b.dataset.goto; if (i <= S.maxStep) { S.step = i; store.save(); renderStep(); window.scrollTo({ top: 0 }); } return; }
+  if (b.dataset.f && b.dataset.opt !== undefined) return act(() => { const c = b.dataset.f; S.values[c] = S.values[c] === b.dataset.opt && !gState(c).required ? null : b.dataset.opt; delete S.ui.forced[c]; });
+  if (b.dataset.t) return act(() => { u[b.dataset.t] = b.dataset.opt; }, () => {
+    // сезонность «Да»: начинаем с 1,0 во всех месяцах — клиент правит нужные
+    if (b.dataset.t === 'seas' && b.dataset.opt === 'yes') for (let k = 1; k <= 12; k++) if (isEmpty(S.values['SEAS_' + k])) S.values['SEAS_' + k] = 1;
+  });
+  if (b.dataset.trn) return act(() => { u.trCount = +b.dataset.trn; });
+  if (b.dataset.ramp) return act(() => { u.ramp = b.dataset.ramp; const p = CONFIG.RAMP_PRESETS[b.dataset.ramp];
+    if (p) p.v.forEach((x, i) => { S.values['RAMP_' + (i + 1)] = +(x / 100).toPrecision(15); delete RAW['f:RAMP_' + (i + 1)]; }); });
+  if (b.dataset.act === 'capAdd') return act(() => { const it = capexView().map(x => Object.assign({}, x)); it.push({ n: '', a: null }); commitCapex(it); });
+  if (b.dataset.act === 'capDel') return act(() => { freezeAmounts('capex'); const it = capexView().map(x => Object.assign({}, x)); it.splice(+b.dataset.i, 1); Object.keys(RAW).filter(k => k.startsWith('u:cap:')).forEach(k => delete RAW[k]); commitCapex(it); });
+  if (b.dataset.act === 'debtMore') return act(() => { u.debtRows = Math.min(LAYOUT.planMonths, Math.max(planHorizon(), u.debtRows || 0) + CONFIG.DEBT_ROWS_STEP); });
+  if (b.dataset.act === 'trAuto') return act(distributeTranches);
+});
+/* «Распределить по графику оплат»: части — в месяцы с оплатами бюджета, суммы — пропорционально оплатам. */
+function distributeTranches() {
+  const fin = num('FIN_AMOUNT'), m = cpxMonths(), inv = Math.floor(num('INV_M') || 0);
+  if (!inv) { toast('Сначала укажите на шаге 4, через сколько месяцев объект будет готов'); return; }
+  if (inv < TR_MIN) { toast(`Объект готов через ${inv} мес. — частей нужно не меньше ${TR_MIN}, распределите вручную`); return; }
+  // оплаты после месяца готовности добавляются в последнюю часть (деньги нужно получить до запуска)
+  const pays = []; Array.from({ length: m }, (_, i) => ({ m: i + 1, a: cpxAmtView(i + 1) || 0 })).filter(x => x.a > 0).forEach(x => {
+    if (x.m <= inv || !pays.length) pays.push({ m: Math.min(x.m, inv), a: x.a }); else pays[pays.length - 1].a += x.a; });
+  if (!fin || !pays.length) { toast(!fin ? 'Сначала укажите сумму финансирования' : 'Сначала заполните график оплат на шаге 4'); return; }
+  let groups = pays.map(p => [p]);
+  while (groups.length > CONFIG.TRANCHES_MAX) { const last = groups.pop(); groups[groups.length - 1] = groups[groups.length - 1].concat(last); }
+  while (groups.length < TR_MIN) { // частей меньше минимума — делим самую крупную оплату на свободный месяц до готовности
+    const used = new Set(groups.map(g => g[0].m));
+    const i = groups.reduce((bi, g, k, a) => (g.reduce((s, x) => s + x.a, 0) > a[bi].reduce((s, x) => s + x.a, 0) ? k : bi), 0);
+    const g = groups[i], m0 = g[0].m, free = Array.from({ length: inv }, (_, k) => k + 1).filter(k => !used.has(k));
+    const nm = free.find(k => k > m0) ?? free[free.length - 1];
+    const half = g.map(x => ({ m: x.m, a: x.a / 2 }));
+    groups.splice(i, 1, half, [{ m: nm, a: half.reduce((s, x) => s + x.a, 0) }]);
+    groups.sort((a, b) => a[0].m - b[0].m);
+  }
+  const total = groups.flat().reduce((s, x) => s + x.a, 0), u = U();
+  u.trCount = groups.length; u.trAmt = Array(6).fill(null);
+  groups.forEach((g, i) => { S.values[`TR${i + 1}_M`] = g[0].m; u.trAmt[i] = +(fin * g.reduce((s, x) => s + x.a, 0) / total).toFixed(6); });
+  // последняя часть добирает остаток округления
+  const sum = u.trAmt.slice(0, groups.length).reduce((a, b) => a + b, 0); u.trAmt[groups.length - 1] = +(u.trAmt[groups.length - 1] + fin - sum).toFixed(6);
+  for (let k = groups.length + 1; k <= 6; k++) { S.values[`TR${k}_M`] = null; S.values[`TR${k}_S`] = null; }
+  Object.keys(RAW).filter(k => /^u:tr:|^f:TR/.test(k)).forEach(k => delete RAW[k]);
+  toast('Части распределены по месяцам оплат. Проверьте месяцы и суммы');
+}
+/* Вставка блока из Excel в таблицы. */
+document.addEventListener('paste', e => {
+  const inp = e.target; if (!inp.dataset || !inp.dataset.grid) return;
+  const text = (e.clipboardData || window.clipboardData).getData('text');
+  if (!/[\t\n]/.test(text.trim())) return;
+  e.preventDefault();
+  const g = inp.dataset.grid, arr = g === 'plan' ? S.plan : S.sched, cols = [...inp.closest('tr').querySelectorAll('input[data-grid]')].map(x => +x.dataset.j);
+  const rows = text.replace(/\r/g, '').replace(/\n$/, '').split('\n').map(r => r.split('\t'));
+  const i0 = +inp.dataset.i, c0 = cols.indexOf(+inp.dataset.j); let bad = 0, n = 0;
+  rows.forEach((r, di) => r.forEach((cell, dj) => {
+    const i = i0 + di, j = cols[c0 + dj]; if (i >= arr.length || j === undefined) return;
+    const v = parseNum(cell); if (Number.isNaN(v)) { bad++; return; }
+    arr[i][j] = v; delete RAW[`g:${g}:${i}:${j}`]; n++;
+  }));
+  if (g === 'plan' && cols.includes(2)) U().debtRows = Math.max(U().debtRows || 0, Math.min(LAYOUT.planMonths, i0 + rows.length));
+  store.save(); rerenderKeepScroll();
+  toast(`Вставлено значений: ${n}${bad ? `, не распознано: ${bad}` : ''}`);
+});
+
+/* ---------- переходы между шагами ---------- */
+function tryNext() {
+  const st = stepState(S.step);
+  if (!st.ok) {
+    REVEAL.add(S.step); STEPS[S.step].items.forEach(it => TOUCHED.add(it.id)); refresh();
+    scrollToFirstIssue();
+    toast('Заполните отмеченные поля и исправьте ошибки');
+    return;
+  }
+  let next = S.step + 1;
+  if (next === LAST) { const bad = STEPS.slice(0, LAST).findIndex((s, i) => !stepState(i).ok);
+    if (bad >= 0) { S.step = bad; REVEAL.add(bad); store.save(); renderStep(); toast(`Дозаполните шаг «${STEPS[bad].title}»`); return; } }
+  S.step = next; S.maxStep = Math.max(S.maxStep, next); store.save(); renderStep(); window.scrollTo({ top: 0 });
+}
+function scrollToFirstIssue() {
+  const first = document.querySelector('#stepCard .item.need, #stepCard .invalid, #stepCard .m-err');
+  if (!first) return;
+  const box = first.closest('.item') || first; box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const f = box.querySelector('input:not([disabled]),textarea,select,button'); if (f) f.focus({ preventScroll: true });
+}
+/* Режим редактирования: все шаги 1–6 пройдены (клиент дошёл до проверки), открыт один из них.
+   Внизу — «Сохранить и вернуться к проверке» и «Вернуться без изменений». */
+const editMode = () => S.step !== LAST && S.maxStep === LAST;
+function saveEdit() {
+  const cur = S.step, order = [cur, ...STEPS.slice(0, LAST).map((_, i) => i).filter(i => i !== cur)];
+  const bad = order.find(i => !stepState(i).ok);
+  if (bad !== undefined) {
+    if (bad !== cur) EDIT_SNAP = null;       // правки этого шага сохранены, откат — уже для шага с плашкой
+    FIX_STEP = bad; S.step = bad; REVEAL.add(bad); STEPS[bad].items.forEach(it => TOUCHED.add(it.id));
+    store.save(); renderStep(); if (bad !== cur) window.scrollTo({ top: 0 });
+    scrollToFirstIssue(); return;
+  }
+  EDIT_SNAP = null; FIX_STEP = null; S.step = LAST; store.save(); renderStep();
+  const el = document.querySelector(`#stepCard .sum-step[data-step="${cur}"]`);
+  if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2500); }
+  toast('Изменения сохранены');
+}
+function cancelEdit() {
+  const cur = S.step;
+  if (EDIT_SNAP && EDIT_SNAP.step === cur) {
+    const d = JSON.parse(EDIT_SNAP.data); S.values = d.values; S.ui = d.ui; S.plan = d.plan; S.sched = d.sched;
+    Object.keys(RAW).forEach(k => delete RAW[k]); HSNAP = hiddenSnapshot();
+  }
+  EDIT_SNAP = null; FIX_STEP = null; S.step = LAST; store.save(); renderStep();
+  const el = document.querySelector(`#stepCard .sum-step[data-step="${cur}"]`); if (el) el.scrollIntoView({ block: 'start' });
+}
+$('#btnNext').onclick = () => (editMode() ? saveEdit() : tryNext());
+$('#btnPrev').onclick = () => { if (editMode()) return cancelEdit(); if (S.step > 0) { S.step--; store.save(); renderStep(); window.scrollTo({ top: 0 }); } };
+
+/* =====================================================================
+   Выгрузка и загрузка .xlsx
+   ===================================================================== */
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+function safeName(s) { return String(s || 'компания').replace(/[«»"'“”„]/g, '').replace(/[\\/:*?<>|\u0000-\u001f]/g, ' ').trim().replace(/\s+/g, '_').slice(0, 80) || 'компания'; }
+async function buildXlsx() {
+  const wb = await loadTemplate(), ws = wb.getWorksheet(LAYOUT.sheet);
+  const protectedSheets = wb.worksheets.filter(w => w.sheetProtection).map(w => w.name);
+  const unlock = cell => { cell.protection = { locked: false, hidden: false }; };
+  const shares = exportShares();
+  for (let r = LAYOUT.firstRow; r <= ws.rowCount; r++) {
+    const code = cellText(ws.getCell(r, LAYOUT.col.code)).trim();
+    if (!code || !(code in SCHEMA.byCode)) continue;
+    const v = code in shares ? shares[code] : effValue(code), cell = ws.getCell(r, LAYOUT.col.val);
+    cell.value = isEmpty(v) ? null : v; unlock(cell);
+  }
+  // Результаты формул пишем сразу посчитанными: статусы G, счётчик и итог графика. Иначе остаются значения
+  // из шаблона («заполните»), и Excel показывает их, пока не пересчитает (например, в защищённом просмотре).
+  const setResult = (cell, res) => { const v = cell.value; if (v && typeof v === 'object' && (v.formula || v.sharedFormula)) cell.value = Object.assign({}, v, { result: res }); };
+  let todo = 0;
+  for (const it of [...SCHEMA.fields, ...SCHEMA.checks]) {
+    if (!it.ast) continue; const res = evalStatus(it.ast); if (res === 'ошибка') continue;
+    if (res === 'заполните') todo++; setResult(ws.getCell(it.row, LAYOUT.col.status), res);
+  }
+  for (const a of ['C2', 'D2']) { const c = ws.getCell(a), f = cellFormula(c);
+    if (/^COUNTIF\(G/i.test(f)) setResult(c, todo); else if (/^IF\(C2=0/i.test(f)) setResult(c, todo === 0 ? 'Анкета заполнена' : ''); }
+  const pw = wb.getWorksheet(LAYOUT.planSheet);
+  S.plan.forEach((row, i) => LAYOUT.planCols.forEach((c, j) => { const cell = pw.getCell(LAYOUT.planFirstRow + i, c); cell.value = row[j] ?? null; unlock(cell); }));
+  const sw = wb.getWorksheet(LAYOUT.schedSheet);
+  S.sched.forEach((row, i) => LAYOUT.schedCols.forEach((c, j) => { const cell = sw.getCell(LAYOUT.schedFirstRow + i, c); cell.value = row[j] ?? null; unlock(cell); }));
+  sw.eachRow(row => row.eachCell(cell => { if (/^SUM\(C3:C14\)$/i.test(cellFormula(cell))) setResult(cell, +S.sched.reduce((t, r) => t + (numv(r[1]) || 0), 0).toFixed(6)); }));
+  for (const name of protectedSheets) await wb.getWorksheet(name).protect('', Object.assign({}, LAYOUT.protection[name] || {}));
+  wb.calcProperties = Object.assign(wb.calcProperties || {}, { fullCalcOnLoad: true });
+  return wb.xlsx.writeBuffer();
+}
+function saveFile(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+/* Отправка менеджеру: только средства устройства (меню «Поделиться» или почтовая программа), без серверов. */
+function managerEmail() {
+  let m = ''; try { m = String(new URLSearchParams(location.search).get('m') || '').trim(); } catch (e) { /* нет параметров */ }
+  return VALIDATION.EMAIL_RE.test(m) ? m : CONFIG.MANAGER_EMAIL;
+}
+function sendTexts() {
+  const name = String(val('EMIT_NAME') || '').trim(), inn = String(val('EMIT_INN') || '').trim();
+  return {
+    subject: `Анкета ПФЛ — ${name}, ИНН ${inn}`,
+    body: `Добрый день! Направляем анкету по проекту ${String(val('PRJ_NAME') || '').trim()}. Подтверждающие документы отправим отдельно. Контакт: ${String(val('KONTAKT') || '').trim()}`,
+  };
+}
+/* Файл собираем заранее, при открытии итогового экрана: телефоны открывают меню «Поделиться»
+   только сразу после нажатия, долгая сборка файла между нажатием и вызовом им мешает. */
+let SEND_FILE = null;
+const sendSig = () => JSON.stringify([S.values, S.plan, S.sched]);
+function prepareSendFile() {
+  const sig = sendSig();
+  if (SEND_FILE && SEND_FILE.sig === sig) return SEND_FILE.p;
+  const p = buildXlsx().then(buf => new File([buf], LAYOUT.fileName(safeName(val('EMIT_NAME'))), { type: XLSX_MIME }));
+  SEND_FILE = { sig, p, file: null };
+  p.then(f => { if (SEND_FILE && SEND_FILE.sig === sig) SEND_FILE.file = f; }, () => { if (SEND_FILE && SEND_FILE.sig === sig) SEND_FILE = null; });
+  return p;
+}
+function sendNote(html) { const n = $('#sendNote'); if (!n) return; n.innerHTML = html; n.classList.remove('hidden'); }
+async function doSend() {
+  if (!(allStepsOk() && !validateAll().some(x => x.level === 'error'))) { toast('Сначала заполните все шаги и исправьте ошибки'); return; }
+  const to = managerEmail(), t = sendTexts();
+  let file;
+  try { file = (SEND_FILE && SEND_FILE.sig === sendSig() && SEND_FILE.file) || await prepareSendFile(); }
+  catch (e) { console.error(e); toast('Не удалось сформировать файл: ' + e.message); return; }
+  let canShare = false; try { canShare = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] })); } catch (e) { canShare = false; }
+  if (canShare) {
+    try { await navigator.share({ files: [file], title: t.subject, text: t.body }); sendNote(`Если письмо не ушло, отправьте файл «${esc(file.name)}» на ${esc(to)}.`); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; /* иначе — запасной путь: файл + почта */ }
+  }
+  saveFile(file, file.name);
+  const mail = `mailto:${encodeURIComponent(to).replace(/%40/g, '@')}?subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(t.body)}`;
+  setTimeout(() => { location.href = mail; }, 300);
+  sendNote(`Файл сохранён в папку «Загрузки» — приложите его к письму. Если почта не открылась, отправьте файл на <a href="${esc(mail)}">${esc(to)}</a>.`);
+}
+async function doExport(draft) {
+  if (!draft && !(allStepsOk() && !validateAll().some(x => x.level === 'error'))) { toast('Сначала заполните все шаги и исправьте ошибки'); return; }
+  try {
+    const buf = await buildXlsx(), n = safeName(val('EMIT_NAME'));
+    const name = draft ? LAYOUT.draftName(n) : LAYOUT.fileName(n);
+    saveFile(new Blob([buf], { type: XLSX_MIME }), name);
+    if (/\bClaude\//.test(navigator.userAgent) && location.protocol !== 'https:') toast('В этом окне файлы не скачиваются. Откройте anketa_pfl_v7.html в Chrome, Safari или Яндекс Браузере');
+    else toast(draft ? `Черновик «${name}» — в папке загрузок браузера. Чтобы продолжить, откройте его кнопкой «Открыть сохранённую анкету»` : `Анкета «${name}» — в папке загрузок браузера. Отправьте её и документы менеджеру`);
+  } catch (e) { console.error(e); toast('Не удалось сформировать файл: ' + e.message); }
+}
+function numOrNull(v) { if (v === null || v === undefined) return null; if (typeof v === 'number') return v; const n = parseNum(v); return Number.isNaN(n) ? null : n; }
+/* Ответы-переключатели восстанавливаем по значениям в файле. */
+function uiFromValues() {
+  const v = S.values, ui = { forced: {} }, yn = (x, zero = 0) => (x === null || x === undefined ? undefined : x === zero ? 'no' : 'yes');
+  ui.vat = yn(numv(v.CAPEX_VAT)); ui.io = yn(numv(v.IO_M));
+  ui.borrowed = yn(numv(v.EMIT_FUNDS_BORROWED));
+  ['NWC_AR', 'NWC_INV', 'NWC_AP'].forEach(c => { ui['nwc_' + c] = yn(numv(v[c])); });
+  { const a = numv(v.ACCR_M); ui.accr = a === null ? undefined : a === 1 ? 'first' : 'split'; }
+  { const xs = Array.from({ length: 12 }, (_, i) => numv(v['SEAS_' + (i + 1)])); ui.seas = xs.every(x => x === null) ? undefined : xs.every(x => x === 1) ? 'no' : 'yes'; }
+  ui.debts = S.plan.some(r => r[2] !== null) ? 'yes' : (Object.keys(v).length ? 'no' : undefined);
+  { let n = 0; for (let k = 1; k <= 6; k++) if (!isEmpty(v[`TR${k}_M`]) || (numv(v[`TR${k}_S`]) || 0) > 0) n = k; ui.trCount = Math.max(TR_MIN, n); }
+  return ui;
+}
+async function importXlsx(file) {
+  await ensureSchema();
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer());
+  const ws = wb.getWorksheet(LAYOUT.sheet);
+  if (!ws) throw new Error(`В файле нет листа «${LAYOUT.sheet}» — это не анкета ПФЛ.`);
+  const values = {}, unknown = [];
+  for (let r = LAYOUT.firstRow; r <= ws.rowCount; r++) {
+    const code = cellText(ws.getCell(r, LAYOUT.col.code)).trim(); if (!code) continue;
+    const x = cellValue(ws.getCell(r, LAYOUT.col.val));
+    if (SCHEMA.byCode[code]) values[code] = (SCHEMA.byCode[code].kind === 'text' && typeof x === 'number') ? String(x) : x; else unknown.push(code);
+  }
+  const plan = blankPlan(), sched = blankSched(), pw = wb.getWorksheet(LAYOUT.planSheet), sw = wb.getWorksheet(LAYOUT.schedSheet);
+  if (pw) plan.forEach((row, i) => LAYOUT.planCols.forEach((c, j) => { row[j] = numOrNull(cellValue(pw.getCell(LAYOUT.planFirstRow + i, c))); }));
+  if (sw) sched.forEach((row, i) => LAYOUT.schedCols.forEach((c, j) => { row[j] = numOrNull(cellValue(sw.getCell(LAYOUT.schedFirstRow + i, c))); }));
+  S = freshState(); S.values = values; S.plan = plan; S.sched = sched; S.ui = uiFromValues(); EDIT_SNAP = null; FIX_STEP = null;
+  Object.keys(RAW).forEach(k => delete RAW[k]); TOUCHED.clear(); REVEAL.clear();
+  // открыть первый незаполненный шаг; пройденные до него — доступны
+  const bad = STEPS.slice(0, LAST).findIndex((s, i) => !stepState(i).ok);
+  S.maxStep = bad < 0 ? LAST : bad; S.step = S.maxStep;
+  HSNAP = hiddenSnapshot(); store.save();
+  return `Анкета загружена${bad < 0 ? ', все шаги заполнены' : `. Продолжите с шага «${STEPS[bad].title}»`}.` + (unknown.length ? ` В форме нет полей: ${unknown.join(', ')}.` : '');
+}
+
+/* ---------- запуск ---------- */
+let schemaPromise = null;
+function ensureSchema() {
+  if (SCHEMA) return Promise.resolve();
+  if (!schemaPromise) schemaPromise = (async () => {
+    if (typeof ExcelJS === 'undefined') throw new Error('Не загрузился компонент для работы с Excel: нужен интернет при открытии страницы. Обновите страницу.');
+    if (TEMPLATE_B64.indexOf('__TEMPLATE') >= 0) throw new Error('В файл не вложен шаблон анкеты.');
+    SCHEMA = buildSchema(await loadTemplate());
+    // минимум частей финансирования — сколько месяцев траншей формулы G требуют всегда
+    TR_MIN = Math.max(1, Array.from({ length: CONFIG.TRANCHES_MAX }, (_, i) => `TR${i + 1}_M`).filter(c => SCHEMA.byCode[c] && evalStatus(SCHEMA.byCode[c].ast, { code: c, value: null }) === 'заполните').length);
+  })().catch(e => { schemaPromise = null; throw e; });
+  return schemaPromise;
+}
+$('#btnOpenFile').onclick = () => $('#fileInput').click();
+$('#fileInput').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  try { const msg = await importXlsx(file); renderStep(); toast(msg); } catch (err) { console.error(err); toast('Не удалось открыть файл: ' + err.message); }
+};
+$('#btnDraft').onclick = () => (SCHEMA ? doExport(true) : null);
+$('#btnClear').onclick = () => {
+  if (!confirm('Удалить все ответы из этого браузера? Сохранённые файлы не пострадают.')) return;
+  store.clear(); S = freshState(); EDIT_SNAP = null; FIX_STEP = null; Object.keys(RAW).forEach(k => delete RAW[k]); TOUCHED.clear(); REVEAL.clear(); HSNAP = hiddenSnapshot(); renderStep();
+};
+(async function init() {
+  try {
+    await ensureSchema();
+    $('#loading').classList.add('hidden'); $('#app').classList.remove('hidden');
+    if (S.step > S.maxStep) S.step = S.maxStep;
+    HSNAP = hiddenSnapshot();
+    renderStep();
+  } catch (e) { $('#loading').textContent = e.message; }
+})();
+
+/* Отладка и автотесты: window.PFL */
+window.PFL = { CONFIG, VALIDATION, LAYOUT, STEPS, TXT, ITEM_OF_CODE, STEP_OF_ITEM, ITEM_BY_ID, ensureSchema, importXlsx, buildXlsx, validateAll, stepState, itemVisible, itemMissing,
+  effValue, forcedValue, uiHidden, gState, applyRules, hiddenSnapshot, contactView, capexView, docsFor, summaryRows, itemHtml, allStepsOk, derive, renderStep, refresh, tryNext, planHorizon, trCount, uiFromValues, innValid, parseInputNum,
+  // ввод как у клиента — для автотестов
+  input(code, raw) { const t = { dataset: { f: code }, value: raw, tagName: 'INPUT' }; onInput(t); applyRules(); },
+  uinput(key, raw) { onInput({ dataset: { u: key, code: '' }, value: raw }); applyRules(); },
+  gridInput(g, i, j, raw) { onInput({ dataset: { grid: g, i: String(i), j: String(j) }, value: raw }); applyRules(); },
+  contact(part, v) { setContact(part, v); },
+  resetRaw() { Object.keys(RAW).forEach(k => delete RAW[k]); HSNAP = hiddenSnapshot(); },
+  get schema() { return SCHEMA; }, get state() { return S; }, set state(v) { S = v; }, get TR_MIN() { return TR_MIN; }, RAW, TOUCHED, REVEAL };
+</script>
+</body>
+</html>
