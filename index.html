@@ -189,6 +189,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   .sum-step dd{margin:0;overflow-wrap:anywhere}
   .note{background:var(--soft);border-radius:8px;padding:12px 14px}
   .note.bad{background:var(--bad-bg);color:var(--bad)}
+  .blockers{border:2px solid var(--bad);background:var(--bad-bg);border-radius:10px;padding:14px 18px;margin:16px 0}
+  .blockers h3,.checks h3{margin:0 0 6px;font-size:18px}
+  .blockers h3{color:var(--bad)}
+  .blockers ul,.checks ul{margin:6px 0 0;padding-left:20px;font-size:16px;line-height:1.5}
+  .checks{border:1px solid var(--warn);background:var(--warn-bg);border-radius:10px;padding:12px 18px;margin:16px 0}
+  .linklike{border:0;background:none;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit}
   .send-note{border:2px solid var(--accent);padding:16px 18px}
   .send-big{font-size:18px;font-weight:600;margin:0;line-height:1.35}
   .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1c2230;color:#fff;padding:10px 16px;border-radius:8px;z-index:50;font-size:15px;max-width:90vw}
@@ -728,6 +734,14 @@ function freezeAmounts(which) {
     if (u.eqAmt === undefined && num('EQ_SHARE') !== null) u.eqAmt = eqAmtView();
   }
   if (which === 'fin' && num('FIN_AMOUNT') && !u.trAmt) u.trAmt = Array.from({ length: CONFIG.TRANCHES_MAX }, (_, i) => trAmtView(i + 1));
+}
+/* Сумма финансирования изменилась: доли частей сохраняются, суммы частей пересчитываются из долей
+   (до 0,01, остаток округления — в последнюю ненулевую часть, см. amountsFromShares). Части не заданы — ничего не делаем. */
+function rescaleTranches() {
+  const u = U(), any = Array.from({ length: CONFIG.TRANCHES_MAX }, (_, i) => numv(val(`TR${i + 1}_S`))).some(x => x !== null);
+  if (!any || num('FIN_AMOUNT') === null) return;
+  delete u.trAmt; Object.keys(RAW).filter(k => k.startsWith('u:tr:')).forEach(k => delete RAW[k]);
+  u.trRescaled = true;
 }
 /* Доли для файла: 6 знаков; если доли группы дают 100%, остаток округления — в последний ненулевой, сумма = 1. */
 function exportShares() {
@@ -1325,6 +1339,7 @@ function itemHtml(it) {
             <div class="inrow">${monthCode(`TR${k}_M`, 1, invMax(), `aria-label="Часть ${k}: месяц получения" style="max-width:200px"`)}</div>
             ${uInput('tr:' + k, trAmtView(k), `TR${k}_S`, `placeholder="млн ₽" aria-label="Часть ${k}: сумма, млн ₽"`)}<span class="unit">млн ₽</span>${shareOut('tr:' + k, `Часть ${k}`)}</div>`; }).join('')}</div>
         ${baseHint('tr', 'Сначала укажите сумму финансирования')}
+        <div class="m-warn" data-trnote ${U().trRescaled ? '' : 'hidden'} style="margin-top:8px">Суммы частей пересчитаны под новую сумму финансирования — проверьте</div>
         <div class="ex">Части идут по возрастанию и не позже месяца готовности объекта${num('INV_M') !== null ? ` (${monthName(num('INV_M'))})` : ''}.</div>
         <div class="inrow" style="margin-top:8px"><button type="button" class="btn small" data-act="trAuto">Распределить по графику оплат</button></div>
         <div class="total" data-sum="tr"></div>`; break; }
@@ -1495,6 +1510,8 @@ function refresh() {
   { const el = document.querySelector('#stepCard [data-finmax]'), mx = finMax(); if (el) { el.hidden = mx === null; el.innerHTML = mx === null ? '' : `Максимальная сумма: ${fmtMln(Math.max(0, mx))} млн ₽ <small class="muted">(бюджет ${fmtMln(num('PRJ_CAPEX'))} − собственные средства ${fmtMln(num('PRJ_CAPEX') - mx)})</small>`; } }
   // суммы и доли: поле доли, блокировка ввода без базы, строка «Итого: X из Y млн ₽ → Z %»
   document.querySelectorAll('#stepCard input[data-share]').forEach(el => { el.value = shareText(el.dataset.share); });
+  if (!U().trAmt) document.querySelectorAll('#stepCard input[data-u^="tr:"]').forEach(el => { if (el !== document.activeElement) el.value = fmtNum(trAmtView(+el.dataset.u.slice(3))); });
+  { const n = document.querySelector('#stepCard [data-trnote]'); if (n) n.hidden = !U().trRescaled; }
   document.querySelectorAll('#stepCard input[data-u]').forEach(el => { el.disabled = !shareKeyBase(el.dataset.u); });
   for (const [g, G] of Object.entries(SHARE_GROUPS)) {
     const base = G.base(), hint = document.querySelectorAll(`#stepCard [data-basehint="${g}"]`), tot = document.querySelector(`#stepCard [data-sum="${g}"]`);
@@ -1544,26 +1561,44 @@ function summaryRows(it) {
   }
   return out;
 }
+/* Что мешает отправке: незаполненное, ошибки (красные), проверки шаблона. Подсказки (жёлтые) не мешают. */
+function sendBlockers() {
+  const out = [], seen = new Set();
+  STEPS.slice(0, LAST).forEach((s, i) => { const st = stepState(i);
+    [...st.errors, ...st.missing].forEach(m => { const c = m.code && String(m.code).split(':')[0], t = c && SCHEMA.byCode[c] ? TX(c) : null;
+      const msg = t && (t.s || t.q) && /^(Заполните это поле|Выберите ответ)$/.test(m.msg) ? `${t.s || t.q}: ${m.msg.toLowerCase()}` : m.msg;
+      const k = i + '|' + msg; if (seen.has(k)) return; seen.add(k); out.push({ step: i, item: m.item, msg }); });
+    if (!st.errors.length && !st.missing.length) (st.extra || []).forEach(ch => out.push({ step: i, item: null, msg: `Проверьте: ${ch.q}` })); });
+  // ошибки вне шагов (на всякий случай — чтобы кнопка не была неактивной без объяснения)
+  validateAll().filter(x => x.level === 'error' && !(x.step >= 0 && x.step < LAST)).forEach(x => out.push({ step: 0, item: null, msg: x.msg }));
+  return out;
+}
+const issueLi = x => `<li><button type="button" class="linklike" data-goto="${x.step}" ${x.item ? `data-focus="${esc(x.item)}"` : ''}>${x.step + 1}. ${esc(STEPS[x.step].title)}</button> — ${esc(x.msg)}</li>`;
 function renderFinal(card) {
-  const ok = allStepsOk(), errs = validateAll().filter(x => x.level === 'error');
+  const blockers = sendBlockers(), ok = !blockers.length;
+  const warns = validateAll().filter(x => x.level === 'warn' && x.step !== undefined && x.step < LAST && itemVisible(ITEM_BY_ID[x.item]));
   const docs = docSections();
   card.innerHTML = `<h2>Проверка и отправка</h2><p class="lead">Проверьте ответы. Чтобы поправить, нажмите «Изменить».</p>
+    ${ok ? '' : `<p class="note bad"><b>Отправка пока недоступна.</b> <a href="#sendBlock">Что мешает — список</a> над кнопками отправки.</p>`}
     ${STEPS.slice(0, LAST).map((s, i) => `<div class="sum-step" data-step="${i}"><h3><span>${i + 1}. ${esc(s.title)}${stepState(i).ok ? '' : ' <span class="m-err" style="font-size:14px;font-weight:400">— нужно дозаполнить</span>'}</span>
       <button type="button" class="btn small" data-goto="${i}">Изменить</button></h3>
       <dl>${s.items.filter(itemVisible).flatMap(summaryRows).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>`).join('')}
     <details class="docs" open><summary>Какие документы понадобятся</summary>${docs.map(([t, d]) => `<h4>${esc(t)}</h4><ul>${d.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`).join('') || '<ul><li class="muted">—</li></ul>'}</details>
     <h3>Скачать или отправить анкету</h3>
-    ${ok && !errs.length ? '' : '<p class="note bad">В анкете есть незаполненные ответы или ошибки. Вернитесь к отмеченному шагу. Чтобы продолжить позже, сохраните черновик кнопкой вверху.</p>'}
-    <div class="inrow"><button class="btn primary" type="button" id="btnSend" ${ok && !errs.length ? '' : 'disabled'}>Отправить анкету с файлом</button>
-      <button class="btn" type="button" id="btnSendAlt" ${ok && !errs.length ? '' : 'disabled'}>Открыть письмо с темой</button>
-      <button class="btn" type="button" id="btnExport" ${ok && !errs.length ? '' : 'disabled'}>Скачать анкету (.xlsx)</button></div>
+    ${ok ? '' : `<div class="blockers" id="sendBlock" role="alert"><h3>Что мешает отправить анкету</h3><ul>${blockers.map(issueLi).join('')}</ul>
+      <p class="muted" style="margin:8px 0 0">Нажмите на шаг, чтобы перейти к полю. Чтобы продолжить позже, сохраните черновик кнопкой вверху.</p></div>`}
+    ${warns.length ? `<div class="checks"><h3>Проверьте</h3><ul>${warns.map(x => issueLi(x)).join('')}</ul>
+      <p class="muted" style="margin:8px 0 0">Это подсказки — они не мешают отправке.</p></div>` : ''}
+    <div class="inrow"><button class="btn primary" type="button" id="btnSend" ${ok ? '' : 'disabled'}>Отправить анкету с файлом</button>
+      <button class="btn" type="button" id="btnSendAlt" ${ok ? '' : 'disabled'}>Открыть письмо с темой</button>
+      <button class="btn" type="button" id="btnExport" ${ok ? '' : 'disabled'}>Скачать анкету (.xlsx)</button></div>
     <div class="note send-note hidden" id="sendNote" role="status" style="margin-top:12px"></div>
     <p class="note" style="margin-top:16px">Анкета уйдёт ${managerEmails().length > 1 ? 'на адреса' : 'на адрес'} ${esc(managerEmail())}. Подтверждающие документы отправьте менеджеру отдельно.</p>
     <p class="note" style="margin-top:8px">Если заполняли анкету на чужом или общем компьютере — после отправки нажмите «Очистить».</p>`;
   $('#btnExport').onclick = () => doExport(false);
   $('#btnSend').onclick = () => doSend('share');
   $('#btnSendAlt').onclick = () => doSend('mail');
-  if (ok && !errs.length) prepareSendFile();
+  if (ok) prepareSendFile();
 }
 
 /* =====================================================================
@@ -1580,7 +1615,7 @@ function onInput(t) {
   const u = U();
   if (t.dataset.f) {
     const f = SCHEMA.byCode[t.dataset.f];
-    if (f.code === 'FIN_AMOUNT') freezeAmounts('fin');
+    if (f.code === 'FIN_AMOUNT') rescaleTranches();
     if (f.kind === 'num') inputNum(f, t.value); else S.values[f.code] = isEmpty(t.value) ? null : t.value;
     if (t.tagName === 'TEXTAREA') autoGrow(t);
   } else if (t.dataset.c) setContact(t.dataset.c, t.value);
@@ -1597,7 +1632,7 @@ function onInput(t) {
     if (!r.err) {
       if (key === 'eq') u.eqAmt = r.v;
       else if (key.startsWith('cpx:')) { if (!u.cpxAmt) u.cpxAmt = Array.from({ length: 9 }, (_, i) => cpxAmtView(i + 1)); u.cpxAmt[+key.slice(4) - 1] = r.v; }
-      else if (key.startsWith('tr:')) { if (!u.trAmt) u.trAmt = Array.from({ length: 6 }, (_, i) => trAmtView(i + 1)); u.trAmt[+key.slice(3) - 1] = r.v; }
+      else if (key.startsWith('tr:')) { u.trRescaled = false; if (!u.trAmt) u.trAmt = Array.from({ length: 6 }, (_, i) => trAmtView(i + 1)); u.trAmt[+key.slice(3) - 1] = r.v; }
     }
   } else if (t.dataset.grid) {
     const g = t.dataset.grid, i = +t.dataset.i, j = +t.dataset.j, r = parseInputNum(t.value);
@@ -1636,7 +1671,11 @@ document.addEventListener('click', e => {
   if (b.dataset.tip !== undefined) { const c = b.closest('.sched-card'), on = c.classList.toggle('tip-on'); b.setAttribute('aria-expanded', String(on)); return; }
   const u = U(), item = b.closest('[data-item]');
   const act = (fn, post) => { fn(); if (item) TOUCHED.add(item.dataset.item); applyRules(); if (post) post(); store.save(); rerenderKeepScroll(); };
-  if (b.dataset.goto !== undefined) { const i = +b.dataset.goto; if (i <= S.maxStep) { S.step = i; store.save(); renderStep(); window.scrollTo({ top: 0 }); } return; }
+  if (b.dataset.goto !== undefined) { const i = +b.dataset.goto; if (i <= S.maxStep) { S.step = i; store.save();
+    if (b.dataset.focus) REVEAL.add(i); renderStep(); refresh();
+    const el = b.dataset.focus && document.querySelector(`#stepCard [data-item="${CSS.escape(b.dataset.focus)}"]`);
+    if (el) { el.scrollIntoView({ block: 'center' }); const f = el.querySelector('input:not([disabled]),select,textarea,button'); if (f) f.focus({ preventScroll: true }); }
+    else window.scrollTo({ top: 0 }); } return; }
   if (b.dataset.f && b.dataset.opt !== undefined) return act(() => { const c = b.dataset.f; S.values[c] = S.values[c] === b.dataset.opt && !gState(c).required ? null : b.dataset.opt; delete S.ui.forced[c]; });
   if (b.dataset.t === 'sponType') return act(() => { const n = sponNameView(); u.sponType = b.dataset.opt; setSponName(n, b.dataset.opt); });
   if (b.dataset.t) return act(() => { u[b.dataset.t] = b.dataset.opt; }, () => {
@@ -1649,7 +1688,7 @@ document.addEventListener('click', e => {
   if (b.dataset.act === 'capAdd') return act(() => { const it = capexView().map(x => Object.assign({}, x)); it.push({ n: '', a: null }); commitCapex(it); });
   if (b.dataset.act === 'capDel') return act(() => { freezeAmounts('capex'); const it = capexView().map(x => Object.assign({}, x)); it.splice(+b.dataset.i, 1); Object.keys(RAW).filter(k => k.startsWith('u:cap:')).forEach(k => delete RAW[k]); commitCapex(it); });
   if (b.dataset.act === 'debtMore') return act(() => { u.debtRows = Math.min(LAYOUT.planMonths, Math.max(planHorizon(), u.debtRows || 0) + CONFIG.DEBT_ROWS_STEP); });
-  if (b.dataset.act === 'trAuto') return act(distributeTranches);
+  if (b.dataset.act === 'trAuto') return act(() => { u.trRescaled = false; distributeTranches(); });
 });
 /* «Распределить по графику оплат»: части — в месяцы с оплатами бюджета, суммы — пропорционально оплатам. */
 function distributeTranches() {
@@ -1837,7 +1876,7 @@ function prepareSendFile() {
 }
 function sendNote(html) { const n = $('#sendNote'); if (!n) return; n.innerHTML = html; n.classList.remove('hidden'); }
 async function doSend(way) {
-  if (!(allStepsOk() && !validateAll().some(x => x.level === 'error'))) { toast('Сначала заполните все шаги и исправьте ошибки'); return; }
+  if (sendBlockers().length) { toast('Сначала заполните все шаги и исправьте ошибки'); return; }
   const to = managerEmail(), t = sendTexts();
   let file;
   try { file = (SEND_FILE && SEND_FILE.sig === sendSig() && SEND_FILE.file) || await prepareSendFile(); }
@@ -1864,7 +1903,7 @@ async function doSend(way) {
   $('#btnMailAgain').onclick = openMail;
 }
 async function doExport(draft) {
-  if (!draft && !(allStepsOk() && !validateAll().some(x => x.level === 'error'))) { toast('Сначала заполните все шаги и исправьте ошибки'); return; }
+  if (!draft && sendBlockers().length) { toast('Сначала заполните все шаги и исправьте ошибки'); return; }
   try {
     const buf = await buildXlsx(), n = safeName(val('EMIT_NAME'));
     const name = draft ? LAYOUT.draftName(n) : LAYOUT.fileName(n);
@@ -1944,7 +1983,7 @@ $('#btnClear').onclick = () => {
 
 /* Отладка и автотесты: window.PFL */
 window.PFL = { CONFIG, VALIDATION, LAYOUT, STEPS, TXT, ITEM_OF_CODE, STEP_OF_ITEM, ITEM_BY_ID, ensureSchema, importXlsx, buildXlsx, validateAll, stepState, itemVisible, itemMissing,
-  effValue, forcedValue, uiHidden, gState, applyRules, hiddenSnapshot, contactView, capexView, docsFor, summaryRows, itemHtml, allStepsOk, derive, renderStep, refresh, tryNext, planHorizon, trCount, uiFromValues, innValid, parseInputNum,
+  effValue, forcedValue, uiHidden, gState, applyRules, sendBlockers, trAmtView, finMax, hiddenSnapshot, contactView, capexView, docsFor, summaryRows, itemHtml, allStepsOk, derive, renderStep, refresh, tryNext, planHorizon, trCount, uiFromValues, innValid, parseInputNum,
   // ввод как у клиента — для автотестов
   input(code, raw) { const t = { dataset: { f: code }, value: raw, tagName: 'INPUT' }; onInput(t); applyRules(); },
   uinput(key, raw) { onInput({ dataset: { u: key, code: '' }, value: raw }); applyRules(); },
