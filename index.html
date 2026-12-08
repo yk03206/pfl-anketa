@@ -1156,14 +1156,16 @@ function validateAll() {
     if (any && fin !== null && Math.abs(sum - fin) >= V.MONEY_EPS) add('error', 'sched', `Погашения в сумме ${fmtMln(sum)} млн ₽, а сумма финансирования — ${fmtMln(fin)} млн ₽. Разница: ${fmtMln(fin - sum)} млн ₽`);
   }
   // сумма финансирования — не больше бюджета за вычетом собственных средств
-  { const mx = finMax(); if (fin !== null && mx !== null && fin > mx + V.MONEY_EPS)
-    at('FIN_AMOUNT', 'error', `Сумма финансирования не может быть больше бюджета за вычетом ваших собственных средств: максимум ${fmtMln(Math.max(0, mx))} млн ₽`); }
+  const mx = finMax(), overMax = fin !== null && mx !== null && fin > mx + V.MONEY_EPS;
+  if (overMax) at('FIN_AMOUNT', 'error', `Сумма финансирования не может быть больше бюджета за вычетом ваших собственных средств: максимум ${fmtMln(Math.max(0, mx))} млн ₽`);
   // ПО в бюджете не учитывается как НМА — перенести в расходы до запуска
   { const it = itItems(); if (it.length && shown('CAPEX_CAPITALIZED') && val('CAPEX_CAPITALIZED') === 'Нет')
     at('CAPEX_CAPITALIZED', 'error', `Перенесите эти затраты в расходы до запуска: уберите из бюджета ${it.map(x => `«${x}»`).join(', ')} и учтите их в расходах до запуска`); }
   // условия продукта — подсказки, дальше пускают
   { const P = PRODUCT, ms = n('MS_CNT');
-    if (fin !== null && fin > 0 && (fin < P.FIN_MIN || fin > P.FIN_MAX)) at('FIN_AMOUNT', 'warn', `По условиям продукта сумма финансирования — от ${P.FIN_MIN} до ${P.FIN_MAX} млн ₽`);
+    // максимум меньше минимума продукта — одна жёлтая подсказка вместо «ошибка при 50 / подсказка при 49»
+    if (mx !== null && mx < P.FIN_MIN - V.MONEY_EPS) { if (!overMax) at('FIN_AMOUNT', 'warn', `При вашем бюджете и собственных средствах сумма финансирования — не больше ${fmtMln(Math.max(0, mx))} млн ₽. Это меньше минимальной суммы по условиям продукта (${P.FIN_MIN} млн ₽). Проверьте бюджет и собственные средства — менеджер обсудит с вами варианты`); }
+    else if (fin !== null && fin > 0 && (fin < P.FIN_MIN || fin > P.FIN_MAX)) at('FIN_AMOUNT', 'warn', `По условиям продукта сумма финансирования — от ${P.FIN_MIN} до ${P.FIN_MAX} млн ₽`);
     if (inv !== null && (inv < P.INV_MIN || inv > P.INV_MAX)) at('INV_M', 'warn', `По условиям продукта срок создания и запуска объекта — от ${P.INV_MIN} до ${P.INV_MAX} месяцев`);
     if (ms !== null && ms < P.MS_MIN) at('MS_CNT', 'warn', `По условиям продукта нужно минимум ${P.MS_MIN} проверяемые контрольные точки (условия первого транша не считаются)`);
     const rc = isNewCo() ? 'SPON_REVENUE' : 'EMIT_REVENUE', rev = n(rc);
@@ -1490,7 +1492,7 @@ function refresh() {
   // итоги
   const setT = (k, t) => { const el = document.querySelector(`[data-total="${k}"]`); if (el) el.textContent = t; };
   setT('capex', fmtMln(num('PRJ_CAPEX'))); setT('capex2', fmtMln(num('PRJ_CAPEX'))); setT('fin', fmtMln(num('FIN_AMOUNT')));
-  { const el = document.querySelector('#stepCard [data-finmax]'), mx = finMax(); if (el) { el.hidden = mx === null; el.textContent = mx === null ? '' : `Максимальная сумма: ${fmtMln(Math.max(0, mx))} млн ₽`; } }
+  { const el = document.querySelector('#stepCard [data-finmax]'), mx = finMax(); if (el) { el.hidden = mx === null; el.innerHTML = mx === null ? '' : `Максимальная сумма: ${fmtMln(Math.max(0, mx))} млн ₽ <small class="muted">(бюджет ${fmtMln(num('PRJ_CAPEX'))} − собственные средства ${fmtMln(num('PRJ_CAPEX') - mx)})</small>`; } }
   // суммы и доли: поле доли, блокировка ввода без базы, строка «Итого: X из Y млн ₽ → Z %»
   document.querySelectorAll('#stepCard input[data-share]').forEach(el => { el.value = shareText(el.dataset.share); });
   document.querySelectorAll('#stepCard input[data-u]').forEach(el => { el.disabled = !shareKeyBase(el.dataset.u); });
