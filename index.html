@@ -283,6 +283,7 @@ const PRODUCT = { FIN_MIN: 50, FIN_MAX: 150, INV_MIN: 3, INV_MAX: 6, MS_MIN: 3, 
 
 /* Проверка ввода. Корректность данных; пороги продукта — в PRODUCT.
    Ошибка не пускает дальше, подсказка (предупреждение) — нет. */
+CONFIG.FIN_COMMIT_MS = 600; // пауза после ввода суммы финансирования, после которой пересчитываются части и свой график
 const VALIDATION = {
   MLN_MIN: 0, MLN_MAX: 10000,   // суммы в млн ₽
   MLN_WARN_ABOVE: 1000,         // больше — подсказка «суммы в миллионах»
@@ -735,13 +736,40 @@ function freezeAmounts(which) {
   }
   if (which === 'fin' && num('FIN_AMOUNT') && !u.trAmt) u.trAmt = Array.from({ length: CONFIG.TRANCHES_MAX }, (_, i) => trAmtView(i + 1));
 }
-/* Сумма финансирования изменилась: доли частей сохраняются, суммы частей пересчитываются из долей
-   (до 0,01, остаток округления — в последнюю ненулевую часть, см. amountsFromShares). Части не заданы — ничего не делаем. */
-function rescaleTranches() {
-  const u = U(), any = Array.from({ length: CONFIG.TRANCHES_MAX }, (_, i) => numv(val(`TR${i + 1}_S`))).some(x => x !== null);
-  if (!any || num('FIN_AMOUNT') === null) return;
-  delete u.trAmt; Object.keys(RAW).filter(k => k.startsWith('u:tr:')).forEach(k => delete RAW[k]);
-  u.trRescaled = true;
+/* Сумма финансирования меняется → части пересчитываются, когда ввод суммы завершён (уход из поля, Enter, пауза 600 мс).
+   Доли частей фиксируются один раз — до первого нажатия: доля = сумма части ÷ сумма всех частей (активных).
+   Новая сумма части = доля × новая сумма финансирования до 0,01, разница округления — в последнюю часть: итог = сумма. */
+let TR_SNAP = null, FIN_TIMER = null;
+const trActiveAmts = () => Array.from({ length: trCount() }, (_, i) => numv(trAmtView(i + 1)));
+function finTyping() {
+  if (TR_SNAP === null) { const u = U(), n = trCount();
+    if (!(u.trShares && u.trShares.length === n)) { const a = trActiveAmts(), sum = a.reduce((t, x) => t + (x || 0), 0);
+      u.trShares = a.some(x => x !== null) && sum > 0 ? a.map(x => (x || 0) / sum) : null; }
+    TR_SNAP = u.trShares ? u.trShares.slice() : false; }
+  clearTimeout(FIN_TIMER); FIN_TIMER = setTimeout(() => commitFin(true), CONFIG.FIN_COMMIT_MS);
+}
+/* Суммы частей по долям: до 0,01, последняя часть = итог − остальные. */
+function setTranchesByShares(sh, fin) {
+  const a = sh.map(x => r2(x * fin)); a[a.length - 1] = +(fin - a.slice(0, -1).reduce((t, x) => t + x, 0)).toFixed(2);
+  U().trAmt = Array.from({ length: CONFIG.TRANCHES_MAX }, (_, i) => (i < a.length ? a[i] : null));
+  Object.keys(RAW).filter(k => k.startsWith('u:tr:')).forEach(k => delete RAW[k]);
+  derive();
+}
+const trTotalOk = () => { const fin = num('FIN_AMOUNT'), a = trActiveAmts(); return fin !== null && Math.abs(a.reduce((t, x) => t + (x || 0), 0) - fin) < 0.005; };
+function commitFin(fromTimer) {
+  clearTimeout(FIN_TIMER); FIN_TIMER = null;
+  const snap = TR_SNAP, fin = num('FIN_AMOUNT'); TR_SNAP = null;
+  if (fin !== null && fin > 0 && !RAW['f:FIN_AMOUNT']) {
+    if (snap) { setTranchesByShares(snap, fin); U().trRescaled = trTotalOk(); }
+    rescaleSched();
+  }
+  store.save(); if (fromTimer && SCHEMA && STEPS[S.step].id !== 'final') refresh();
+}
+/* «Подогнать под сумму финансирования»: разница распределяется пропорционально суммам частей, остаток — в последнюю. */
+function fitTranches() {
+  const fin = num('FIN_AMOUNT'), a = trActiveAmts(), sum = a.reduce((t, x) => t + (x || 0), 0);
+  if (fin === null || !(sum > 0)) return;
+  U().trShares = a.map(x => (x || 0) / sum); setTranchesByShares(U().trShares, fin); U().trRescaled = false;
 }
 /* Свой график погашения: при смене суммы финансирования доли строк сохраняются (от суммы графика на момент
    первого изменения), суммы пересчитываются до 0,01, остаток округления — в последнюю ненулевую строку. */
@@ -1355,7 +1383,7 @@ function itemHtml(it) {
         <div class="m-warn" data-trnote ${U().trRescaled ? '' : 'hidden'} style="margin-top:8px">Суммы частей пересчитаны под новую сумму финансирования — проверьте</div>
         <div class="ex">Части идут по возрастанию и не позже месяца готовности объекта${num('INV_M') !== null ? ` (${monthName(num('INV_M'))})` : ''}.</div>
         <div class="inrow" style="margin-top:8px"><button type="button" class="btn small" data-act="trAuto">Распределить по графику оплат</button></div>
-        <div class="total" data-sum="tr"></div>`; break; }
+        <div class="inrow" style="align-items:center"><div class="total" data-sum="tr"></div><button type="button" class="btn small" data-act="trFit" hidden>Подогнать под сумму финансирования</button></div>`; break; }
     case 'accr':
       body = `<span class="q">Проценты за период до начала выплат погасить</span>
         <div class="chips" role="radiogroup">${[['first', 'В первый месяц выплат'], ['split', 'Равными частями за несколько месяцев']].map(([k, tx]) =>
@@ -1524,8 +1552,9 @@ function refresh() {
   { const el = document.querySelector('#stepCard [data-finmax]'), mx = finMax(); if (el) { el.hidden = mx === null; el.innerHTML = mx === null ? '' : `Максимальная сумма: ${fmtMln(Math.max(0, mx))} млн ₽ <small class="muted">(бюджет ${fmtMln(num('PRJ_CAPEX'))} − собственные средства ${fmtMln(num('PRJ_CAPEX') - mx)})</small>`; } }
   // суммы и доли: поле доли, блокировка ввода без базы, строка «Итого: X из Y млн ₽ → Z %»
   document.querySelectorAll('#stepCard input[data-share]').forEach(el => { el.value = shareText(el.dataset.share); });
-  if (!U().trAmt) document.querySelectorAll('#stepCard input[data-u^="tr:"]').forEach(el => { if (el !== document.activeElement) el.value = fmtNum(trAmtView(+el.dataset.u.slice(3))); });
-  { const n = document.querySelector('#stepCard [data-trnote]'); if (n) n.hidden = !U().trRescaled; }
+  document.querySelectorAll('#stepCard input[data-u^="tr:"]').forEach(el => { if (el !== document.activeElement && !RAW['u:' + el.dataset.u]) el.value = fmtNum(trAmtView(+el.dataset.u.slice(3))); });
+  { const n = document.querySelector('#stepCard [data-trnote]'); if (n) n.hidden = !(U().trRescaled && trTotalOk()); }
+  { const bt = document.querySelector('#stepCard [data-act="trFit"]'); if (bt) bt.hidden = !num('FIN_AMOUNT') || !trActiveAmts().some(x => x !== null) || trTotalOk() || FIN_TIMER !== null; }
   { const n = document.querySelector('#stepCard [data-schednote]'); if (n) n.hidden = !U().schedRescaled; }
   if (U().schedRescaled) document.querySelectorAll('#stepCard [data-grid="sched"][data-j="1"]').forEach(el => { if (el !== document.activeElement) { const v = S.sched[+el.dataset.i][1]; el.value = v === null ? '' : fmtNum(v); } });
   document.querySelectorAll('#stepCard input[data-u]').forEach(el => { el.disabled = !shareKeyBase(el.dataset.u); });
@@ -1631,9 +1660,8 @@ function onInput(t) {
   const u = U();
   if (t.dataset.f) {
     const f = SCHEMA.byCode[t.dataset.f];
-    if (f.code === 'FIN_AMOUNT') rescaleTranches();
+    if (f.code === 'FIN_AMOUNT') finTyping();   // доли частей запоминаем до первого изменения суммы
     if (f.kind === 'num') inputNum(f, t.value); else S.values[f.code] = isEmpty(t.value) ? null : t.value;
-    if (f.code === 'FIN_AMOUNT') rescaleSched();
     if (t.tagName === 'TEXTAREA') autoGrow(t);
   } else if (t.dataset.c) setContact(t.dataset.c, t.value);
   else if (t.dataset.spon !== undefined) setSponName(t.value);
@@ -1649,7 +1677,7 @@ function onInput(t) {
     if (!r.err) {
       if (key === 'eq') u.eqAmt = r.v;
       else if (key.startsWith('cpx:')) { if (!u.cpxAmt) u.cpxAmt = Array.from({ length: 9 }, (_, i) => cpxAmtView(i + 1)); u.cpxAmt[+key.slice(4) - 1] = r.v; }
-      else if (key.startsWith('tr:')) { u.trRescaled = false; if (!u.trAmt) u.trAmt = Array.from({ length: 6 }, (_, i) => trAmtView(i + 1)); u.trAmt[+key.slice(3) - 1] = r.v; }
+      else if (key.startsWith('tr:')) { u.trRescaled = false; delete u.trShares; /* клиент правит часть — доли возьмём из новых сумм */ if (!u.trAmt) u.trAmt = Array.from({ length: 6 }, (_, i) => trAmtView(i + 1)); u.trAmt[+key.slice(3) - 1] = r.v; }
     }
   } else if (t.dataset.grid) {
     const g = t.dataset.grid, i = +t.dataset.i, j = +t.dataset.j, r = parseInputNum(t.value);
@@ -1665,6 +1693,7 @@ let IT_SHOWN = false; // в бюджете есть статья ПО / ИТ —
 document.addEventListener('input', e => { if (SCHEMA && onInput(e.target)) refresh(); });
 document.addEventListener('change', e => {
   const t = e.target; if (!SCHEMA) return;
+  if (t.dataset.f === 'FIN_AMOUNT') commitFin(false);
   const id = t.closest('[data-item]') && t.closest('[data-item]').dataset.item;
   if (id) TOUCHED.add(id);
   if (t.dataset.start !== undefined) { const [y, m] = t.value.split('-'); S.values.START_MONTH = m ? +m : null; U().startYear = y ? +y : undefined; }
@@ -1672,6 +1701,7 @@ document.addEventListener('change', e => {
   const itChanged = t.dataset.cap !== undefined && (itItems().length > 0) !== IT_SHOWN; IT_SHOWN = itItems().length > 0;
   if ((t.dataset.f && RERENDER_CODES.has(t.dataset.f)) || itChanged) setTimeout(rerenderKeepFocus, 0); else refresh();
 });
+document.addEventListener('keydown', e => { if (SCHEMA && e.key === 'Enter' && e.target.dataset && e.target.dataset.f === 'FIN_AMOUNT') { commitFin(false); refresh(); } });
 document.addEventListener('focusout', e => { const it = e.target.closest && e.target.closest('[data-item]'); if (it && SCHEMA && !TOUCHED.has(it.dataset.item)) { TOUCHED.add(it.dataset.item); refresh(); } });
 function rerenderKeepScroll() { const y = window.scrollY; renderStep(); window.scrollTo(0, y); }
 function rerenderKeepFocus() { // после перерисовки вернуть курсор в то поле, куда перешёл клиент
@@ -1700,13 +1730,14 @@ document.addEventListener('click', e => {
     // сезонность «Да»: начинаем с 1,0 во всех месяцах — клиент правит нужные
     if (b.dataset.t === 'seas' && b.dataset.opt === 'yes') for (let k = 1; k <= 12; k++) if (isEmpty(S.values['SEAS_' + k])) S.values['SEAS_' + k] = 1;
   });
-  if (b.dataset.trn) return act(() => { u.trCount = +b.dataset.trn; });
+  if (b.dataset.trn) return act(() => { u.trCount = +b.dataset.trn; delete u.trShares; });
   if (b.dataset.ramp) return act(() => { u.ramp = b.dataset.ramp; const p = CONFIG.RAMP_PRESETS[b.dataset.ramp];
     if (p) p.v.forEach((x, i) => { S.values['RAMP_' + (i + 1)] = +(x / 100).toPrecision(15); delete RAW['f:RAMP_' + (i + 1)]; }); });
   if (b.dataset.act === 'capAdd') return act(() => { const it = capexView().map(x => Object.assign({}, x)); it.push({ n: '', a: null }); commitCapex(it); });
   if (b.dataset.act === 'capDel') return act(() => { freezeAmounts('capex'); const it = capexView().map(x => Object.assign({}, x)); it.splice(+b.dataset.i, 1); Object.keys(RAW).filter(k => k.startsWith('u:cap:')).forEach(k => delete RAW[k]); commitCapex(it); });
   if (b.dataset.act === 'debtMore') return act(() => { u.debtRows = Math.min(LAYOUT.planMonths, Math.max(planHorizon(), u.debtRows || 0) + CONFIG.DEBT_ROWS_STEP); });
-  if (b.dataset.act === 'trAuto') return act(() => { u.trRescaled = false; distributeTranches(); });
+  if (b.dataset.act === 'trAuto') return act(() => { u.trRescaled = false; delete u.trShares; distributeTranches(); });
+  if (b.dataset.act === 'trFit') return act(fitTranches);
 });
 /* «Распределить по графику оплат»: части — в месяцы с оплатами бюджета, суммы — пропорционально оплатам. */
 function distributeTranches() {
@@ -2004,10 +2035,11 @@ window.PFL = { CONFIG, VALIDATION, LAYOUT, STEPS, TXT, ITEM_OF_CODE, STEP_OF_ITE
   effValue, forcedValue, uiHidden, gState, applyRules, sendBlockers, trAmtView, finMax, hiddenSnapshot, contactView, capexView, docsFor, summaryRows, itemHtml, allStepsOk, derive, renderStep, refresh, tryNext, planHorizon, trCount, uiFromValues, innValid, parseInputNum,
   // ввод как у клиента — для автотестов
   input(code, raw) { const t = { dataset: { f: code }, value: raw, tagName: 'INPUT' }; onInput(t); applyRules(); },
+  commitFin() { commitFin(false); applyRules(); }, fitTranches() { fitTranches(); applyRules(); }, trTotalOk,
   uinput(key, raw) { onInput({ dataset: { u: key, code: '' }, value: raw }); applyRules(); },
   gridInput(g, i, j, raw) { onInput({ dataset: { grid: g, i: String(i), j: String(j) }, value: raw }); applyRules(); },
   contact(part, v) { setContact(part, v); },
-  resetRaw() { Object.keys(RAW).forEach(k => delete RAW[k]); HSNAP = hiddenSnapshot(); },
+  resetRaw() { Object.keys(RAW).forEach(k => delete RAW[k]); HSNAP = hiddenSnapshot(); TR_SNAP = null; clearTimeout(FIN_TIMER); FIN_TIMER = null; },
   get schema() { return SCHEMA; }, get state() { return S; }, set state(v) { S = v; }, get TR_MIN() { return TR_MIN; }, RAW, TOUCHED, REVEAL };
 </script>
 </body>
