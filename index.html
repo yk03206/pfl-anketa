@@ -743,6 +743,19 @@ function rescaleTranches() {
   delete u.trAmt; Object.keys(RAW).filter(k => k.startsWith('u:tr:')).forEach(k => delete RAW[k]);
   u.trRescaled = true;
 }
+/* Свой график погашения: при смене суммы финансирования доли строк сохраняются (от суммы графика на момент
+   первого изменения), суммы пересчитываются до 0,01, остаток округления — в последнюю ненулевую строку. */
+function rescaleSched() {
+  const u = U(), fin = num('FIN_AMOUNT');
+  if (val('SCHED_TYPE') !== V_CUSTOM || fin === null || fin <= 0) return;
+  if (!u.schedShares) { const sum = S.sched.reduce((a, r) => a + (numv(r[1]) || 0), 0);
+    if (!(sum > 0)) return; u.schedShares = S.sched.map(r => (numv(r[1]) === null ? null : r[1] / sum)); }
+  const sh = u.schedShares, a = sh.map(x => (x === null ? null : r2(x * fin)));
+  const last = a.map((x, i) => (sh[i] ? i : -1)).filter(i => i >= 0).pop();
+  if (last !== undefined) a[last] = +(fin - a.reduce((t, x, i) => t + (i === last ? 0 : x || 0), 0)).toFixed(6);
+  a.forEach((x, i) => { if (x !== null) { S.sched[i][1] = x; delete RAW[`g:sched:${i}:1`]; } });
+  u.schedRescaled = true;
+}
 /* Доли для файла: 6 знаков; если доли группы дают 100%, остаток округления — в последний ненулевой, сумма = 1. */
 function exportShares() {
   const out = {}, r6 = v => +(+v).toFixed(6);
@@ -1374,6 +1387,7 @@ function itemHtml(it) {
     case 'sched':
       body = `<span class="q">Ваш график возврата долга</span>
         <p class="ex" style="margin-top:0">Месяц выплаты — начиная с первого месяца выплат${schedOffset() !== null && calOf(schedOffset() + 1) ? ` (${calOf(schedOffset() + 1)})` : ''}; сумма — сколько долга погашаете в этот месяц (проценты платятся отдельно каждый месяц). Сумма погашений равна сумме финансирования.</p>
+        <div class="m-warn" data-schednote ${U().schedRescaled ? '' : 'hidden'} style="margin:8px 0">Суммы погашения пересчитаны под новую сумму финансирования — проверьте</div>
         ${gridHtml('sched', [0, 1], ['Месяц выплаты', 'Погашение долга, млн ₽'], LAYOUT.schedRows, true)}`; break;
   }
   return `<div class="item" data-item="${esc(it.id)}">${body}<div class="msgs" data-msgs="${esc(it.id)}"></div></div>`;
@@ -1512,6 +1526,8 @@ function refresh() {
   document.querySelectorAll('#stepCard input[data-share]').forEach(el => { el.value = shareText(el.dataset.share); });
   if (!U().trAmt) document.querySelectorAll('#stepCard input[data-u^="tr:"]').forEach(el => { if (el !== document.activeElement) el.value = fmtNum(trAmtView(+el.dataset.u.slice(3))); });
   { const n = document.querySelector('#stepCard [data-trnote]'); if (n) n.hidden = !U().trRescaled; }
+  { const n = document.querySelector('#stepCard [data-schednote]'); if (n) n.hidden = !U().schedRescaled; }
+  if (U().schedRescaled) document.querySelectorAll('#stepCard [data-grid="sched"][data-j="1"]').forEach(el => { if (el !== document.activeElement) { const v = S.sched[+el.dataset.i][1]; el.value = v === null ? '' : fmtNum(v); } });
   document.querySelectorAll('#stepCard input[data-u]').forEach(el => { el.disabled = !shareKeyBase(el.dataset.u); });
   for (const [g, G] of Object.entries(SHARE_GROUPS)) {
     const base = G.base(), hint = document.querySelectorAll(`#stepCard [data-basehint="${g}"]`), tot = document.querySelector(`#stepCard [data-sum="${g}"]`);
@@ -1617,6 +1633,7 @@ function onInput(t) {
     const f = SCHEMA.byCode[t.dataset.f];
     if (f.code === 'FIN_AMOUNT') rescaleTranches();
     if (f.kind === 'num') inputNum(f, t.value); else S.values[f.code] = isEmpty(t.value) ? null : t.value;
+    if (f.code === 'FIN_AMOUNT') rescaleSched();
     if (t.tagName === 'TEXTAREA') autoGrow(t);
   } else if (t.dataset.c) setContact(t.dataset.c, t.value);
   else if (t.dataset.spon !== undefined) setSponName(t.value);
@@ -1638,6 +1655,7 @@ function onInput(t) {
     const g = t.dataset.grid, i = +t.dataset.i, j = +t.dataset.j, r = parseInputNum(t.value);
     setRaw(`g:${g}:${i}:${j}`, t.value, r.err, g === 'sched' ? 'sched' : j === 2 ? 'debts' : 'plan', null);
     if (!r.err) (g === 'plan' ? S.plan : S.sched)[i][j] = r.v;
+    if (g === 'sched') { delete u.schedShares; u.schedRescaled = false; }   // клиент правит график сам
   } else return false;
   derive(); store.save(); return true;
 }
