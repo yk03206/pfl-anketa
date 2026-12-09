@@ -277,11 +277,11 @@ const CONFIG = {
   MANAGER_EMAIL: 'yk03206@gmail.com',
 };
 
-/* Условия продукта: только жёлтые подсказки «По условиям продукта…», дальше пускают.
+/* Условия продукта (сумма, сроки, контрольные точки) проверяет модель банка — в анкете их нет.
    Порог выручки клиенту не показывается — только нейтральная подсказка «Менеджер уточнит…». */
-const PRODUCT = { FIN_MIN: 50, FIN_MAX: 150, INV_MIN: 3, INV_MAX: 6, MS_MIN: 3, REV_NOTE_BELOW: 200 };
+const PRODUCT = { REV_NOTE_BELOW: 200 };
 
-/* Проверка ввода. Корректность данных; пороги продукта — в PRODUCT.
+/* Проверка ввода. Корректность данных; без условий продукта.
    Ошибка не пускает дальше, подсказка (предупреждение) — нет. */
 CONFIG.FIN_COMMIT_MS = 600; // пауза после ввода суммы финансирования, после которой пересчитываются части и свой график
 const VALIDATION = {
@@ -699,7 +699,8 @@ function applyRules() {
 function derive() {
   const u = U(), capex = num('PRJ_CAPEX'), fin = num('FIN_AMOUNT');
   const share = (a, base) => (numv(a) === null || !base ? null : +(a / base).toPrecision(15));
-  if (u.eqAmt !== undefined) S.values.EQ_SHARE = share(u.eqAmt, capex);
+  // собственное участие не вводится: EQ_SHARE = (бюджет − сумма финансирования) ÷ бюджет
+  S.values.EQ_SHARE = capex && fin !== null ? +((capex - fin) / capex).toPrecision(15) : null;
   if (u.cpxAmt) for (let k = 1; k <= CONFIG.CPX_MONTHS_MAX; k++) S.values['CPX_M' + k] = share(u.cpxAmt[k - 1], capex);
   if (u.trAmt) for (let k = 1; k <= CONFIG.TRANCHES_MAX; k++) S.values[`TR${k}_S`] = share(u.trAmt[k - 1], fin);
 }
@@ -724,7 +725,15 @@ function amountsFromShares(g) {
   return a;
 }
 /* Суммы для показа: если клиент их ещё не вводил (например, анкета загружена из файла), считаем из долей. */
-const eqAmtView = () => U().eqAmt !== undefined ? U().eqAmt : (num('EQ_SHARE') !== null && num('PRJ_CAPEX') ? r2(num('EQ_SHARE') * num('PRJ_CAPEX')) : null);
+/* Участие клиента в бюджете: бюджет − сумма финансирования. null — пока не известны оба. */
+const eqAmtView = () => { const capex = num('PRJ_CAPEX'), fin = num('FIN_AMOUNT'); return capex === null || fin === null ? null : +(capex - fin).toPrecision(12); };
+/* Строка под суммой финансирования: «Ваше участие в бюджете: Y − X = Z млн ₽ (N%)». Пусто — если нет бюджета или суммы, или сумма больше бюджета. */
+function eqCalcText() {
+  const capex = num('PRJ_CAPEX'), fin = num('FIN_AMOUNT'), z = eqAmtView();
+  if (!capex || fin === null || fin <= 0 || RAW['f:FIN_AMOUNT'] || z < -VALIDATION.MONEY_EPS) return '';
+  const pct = (Math.max(0, z) / capex * 100).toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return `Ваше участие в бюджете: ${fmtMln(capex)} − ${fmtMln(fin)} = ${fmtMln(Math.max(0, z))} млн ₽ (${pct}%)`;
+}
 const cpxAmtView = k => U().cpxAmt ? U().cpxAmt[k - 1] : amountsFromShares('cpx')[k - 1];
 const trAmtView = k => U().trAmt ? U().trAmt[k - 1] : amountsFromShares('tr')[k - 1];
 /* Перед сменой бюджета или суммы финансирования: суммы остаются как есть, пересчитываются доли. */
@@ -732,7 +741,6 @@ function freezeAmounts(which) {
   const u = U();
   if (which === 'capex' && num('PRJ_CAPEX')) {
     if (!u.cpxAmt) u.cpxAmt = Array.from({ length: CONFIG.CPX_MONTHS_MAX }, (_, i) => cpxAmtView(i + 1));
-    if (u.eqAmt === undefined && num('EQ_SHARE') !== null) u.eqAmt = eqAmtView();
   }
   if (which === 'fin' && num('FIN_AMOUNT') && !u.trAmt) u.trAmt = Array.from({ length: CONFIG.TRANCHES_MAX }, (_, i) => trAmtView(i + 1));
 }
@@ -827,6 +835,7 @@ function commitCapex(items) {
   const sum = used.reduce((s, x) => s + (numv(x.a) || 0), 0);
   S.values.PRJ_CAPEX = used.some(x => numv(x.a) !== null) ? +sum.toPrecision(15) : null;
   S.values.CAPEX_DESC = used.length ? used.map(x => `${String(x.n || 'Без названия').trim()} — ${fmtNum(numv(x.a) ?? 0)}`).join('; ') : null;
+  derive();
 }
 /* Месяц начала финансирования: выбор «месяц год», в файл — номер месяца. */
 function startOptions() {
@@ -1016,10 +1025,10 @@ const STEPS = [
     F('TEAM_EXP'), F('PERMITS'), F('TECH_DESC'),
   ] },
   { id: 'money', title: 'Финансирование', lead: 'Суммы — в миллионах рублей.', items: [
-    { type: 'equity', id: 'equity', codes: ['EQ_SHARE'] }, F('EQ_INCREASE'), F('EQ_MODE'),
+    F('FIN_AMOUNT', { codes: ['FIN_AMOUNT', 'EQ_SHARE'] }),   // EQ_SHARE считается из суммы, под полем — расчёт участия
+    F('EQ_INCREASE'), F('EQ_MODE'),
     F('EMIT_FUNDS'),
     { type: 'toggle', id: 'borrowed', key: 'borrowed', q: 'Есть ли среди этих денег заёмные?', codes: ['EMIT_FUNDS_BORROWED', 'EMIT_FUNDS_SUB'], subs: ['EMIT_FUNDS_BORROWED', 'EMIT_FUNDS_SUB'] },
-    F('FIN_AMOUNT'),
     { type: 'tranches', id: 'tranches', codes: Array.from({ length: 6 }, (_, i) => [`TR${i + 1}_M`, `TR${i + 1}_S`]).flat() },
     F('SERV_M'),
     { type: 'toggle', id: 'io', key: 'io', q: 'Нужен ли период, когда вы платите только проценты?', codes: ['IO_M'], sub: 'IO_M' },
@@ -1049,7 +1058,7 @@ function itemMissing(it) {
   const out = [], need = (code, msg) => out.push({ code, msg: msg || 'Заполните это поле' });
   const u = U();
   switch (it.type) {
-    case 'field': if (reqEmpty(it.code) && !RAW['f:' + it.code]) need(it.code, ['choice'].includes(fieldKind(it.code)) ? 'Выберите ответ' : null); break;
+    case 'field': if (reqEmpty(it.code) && !RAW['f:' + it.code]) need(it.code, ['choice'].includes(fieldKind(it.code)) ? 'Выберите ответ' : it.code === 'FIN_AMOUNT' ? 'Укажите сумму' : null); break;
     case 'contact': { const c = contactView(); if (!String(c.name || '').trim()) need('KONTAKT:name', 'Укажите имя контактного лица');
       if (!String(c.phone || '').trim() && !String(c.email || '').trim()) need('KONTAKT', 'Укажите телефон или e-mail'); break; }
     case 'start': if (reqEmpty('START_MONTH')) need('START_MONTH', 'Выберите месяц'); break;
@@ -1064,7 +1073,6 @@ function itemMissing(it) {
     }
     case 'cpx': if (!cpxMonths()) { need(null, 'Сначала укажите самый поздний срок готовности'); break; }
       for (let k = 1; k <= cpxMonths(); k++) if (reqEmpty('CPX_M' + k)) need('CPX_M' + k, `Укажите оплату в месяце ${k} (если оплат нет — 0)`); break;
-    case 'equity': if (reqEmpty('EQ_SHARE')) need('EQ_SHARE', num('PRJ_CAPEX') ? null : 'Сначала заполните бюджет на шаге 4'); break;
     case 'tranches': for (let k = 1; k <= trCount(); k++) {
       // клиент выбрал n частей — у каждой нужны месяц и сумма (части 1–${TR_MIN} обязательны и по формулам G)
       if (isEmpty(val(`TR${k}_M`)) && !RAW['f:' + `TR${k}_M`]) need(`TR${k}_M`, `Укажите месяц получения части ${k}`);
@@ -1161,7 +1169,6 @@ function validateAll() {
   if (lsd !== null && inv !== null && lsd < inv - V.EPS) at('LSD_M', 'error', `Самый поздний срок не может быть раньше планового: объект готов через ${fv(inv)} мес.`);
   if (io !== null && serv !== null && io >= serv - V.EPS) at('IO_M', 'error', `Период, когда платите только проценты, должен быть короче срока финансирования (${fv(serv)} мес.)`);
   if (accr !== null && serv !== null && accr > serv + V.EPS && U().accr === 'split') at('ACCR_M', 'error', `Не больше срока финансирования (${fv(serv)} мес.)`);
-  { const eq = num('EQ_SHARE'); if (eq !== null && eq > 1 + V.EPS) at('EQ_SHARE', 'error', `Собственных денег не может быть больше бюджета (${fv(capex)} млн ₽)`); }
   // транши: порядок, предельный срок, сумма
   { let prev = null, any = false;
     for (let k = 1; k <= trCount(); k++) {
@@ -1210,31 +1217,20 @@ function validateAll() {
     });
     if (any && fin !== null && Math.abs(sum - fin) >= V.MONEY_EPS) add('error', 'sched', `Погашения в сумме ${fmtMln(sum)} млн ₽, а сумма финансирования — ${fmtMln(fin)} млн ₽. Разница: ${fmtMln(fin - sum)} млн ₽`);
   }
-  // сумма финансирования — не больше бюджета за вычетом собственных средств
-  const mx = finMax(), overMax = fin !== null && mx !== null && fin > mx + V.MONEY_EPS;
-  if (overMax) at('FIN_AMOUNT', 'error', `Сумма финансирования не может быть больше бюджета за вычетом ваших собственных средств: максимум ${fmtMln(Math.max(0, mx))} млн ₽`);
+  // сумма финансирования: больше нуля и не больше бюджета
+  if (fin !== null && fin <= 0) at('FIN_AMOUNT', 'error', 'Укажите сумму');
+  else if (fin !== null && capex !== null && fin > capex + V.MONEY_EPS) at('FIN_AMOUNT', 'error', `Сумма финансирования больше бюджета проекта (${fmtMln(capex)} млн ₽)`);
   // ПО в бюджете не учитывается как НМА — перенести в расходы до запуска
   { const it = itItems(); if (it.length && shown('CAPEX_CAPITALIZED') && val('CAPEX_CAPITALIZED') === 'Нет')
     at('CAPEX_CAPITALIZED', 'error', `Перенесите эти затраты в расходы до запуска: уберите из бюджета ${it.map(x => `«${x}»`).join(', ')} и учтите их в расходах до запуска`); }
-  // условия продукта — подсказки, дальше пускают
-  { const P = PRODUCT, ms = n('MS_CNT');
-    // максимум меньше минимума продукта — одна жёлтая подсказка вместо «ошибка при 50 / подсказка при 49»
-    if (mx !== null && mx < P.FIN_MIN - V.MONEY_EPS) { if (!overMax) at('FIN_AMOUNT', 'warn', `При вашем бюджете и собственных средствах сумма финансирования — не больше ${fmtMln(Math.max(0, mx))} млн ₽. Это меньше минимальной суммы по условиям продукта (${P.FIN_MIN} млн ₽). Проверьте бюджет и собственные средства — менеджер обсудит с вами варианты`); }
-    else if (fin !== null && fin > 0 && (fin < P.FIN_MIN || fin > P.FIN_MAX)) at('FIN_AMOUNT', 'warn', `По условиям продукта сумма финансирования — от ${P.FIN_MIN} до ${P.FIN_MAX} млн ₽`);
-    if (inv !== null && (inv < P.INV_MIN || inv > P.INV_MAX)) at('INV_M', 'warn', `По условиям продукта срок создания и запуска объекта — от ${P.INV_MIN} до ${P.INV_MAX} месяцев`);
-    if (ms !== null && ms < P.MS_MIN) at('MS_CNT', 'warn', `По условиям продукта нужно минимум ${P.MS_MIN} проверяемые контрольные точки (условия первого транша не считаются)`);
+  // выручка — нейтральная подсказка, порог не показывается
+  { const P = PRODUCT;
     const rc = isNewCo() ? 'SPON_REVENUE' : 'EMIT_REVENUE', rev = n(rc);
     if (rev !== null && rev < P.REV_NOTE_BELOW) at(rc, 'info', 'Менеджер уточнит у вас детали по финансовому положению компании'); }
   // подсказка: право на площадку короче срока проекта
   if (lease !== null && inv !== null && grace !== null && serv !== null && lease < inv + grace + serv - V.EPS)
     at('LEASE_M', 'warn', `Право на площадку (${fv(lease)} мес.) заканчивается раньше, чем срок проекта: готовность + выход на план + срок финансирования = ${fv(inv + grace + serv)} мес.`);
   return out;
-}
-/* Максимальная сумма финансирования: бюджет − собственные средства. null — пока не известны оба. */
-function finMax() {
-  const capex = num('PRJ_CAPEX'), u = U(); if (capex === null) return null;
-  const eq = u.eqAmt !== undefined ? numv(u.eqAmt) : num('EQ_SHARE') !== null ? num('EQ_SHARE') * capex : null;
-  return eq === null ? null : +(capex - eq).toPrecision(12);
 }
 /* Проверки листа «Анкета» (сумма долей, сезонность, план, график) — для полноты шага. */
 function failingChecks() { return SCHEMA.checks.filter(ch => evalStatus(ch.ast) === 'заполните'); }
@@ -1320,7 +1316,7 @@ function fieldInner(code, view) {
   const k = fieldKind(code), t = TX(code);
   if (k === 'choice') return choiceHtml(code, view);
   if (code === 'PRE_START') return `<div class="inrow">${monthCode(code, 1, invMax(), `id="in_${code}"`)}</div>${exHtml(calOf(1) ? `Месяц 1 — ${calOf(1)}, месяц получения денег` : t.ex)}`;
-  if (k === 'num') return `<div class="inrow">${numInput(code, `id="in_${code}"`)}<span class="unit">${esc(unitOf(code))}</span></div>${exHtml(t.ex)}${code === 'FIN_AMOUNT' ? '<div class="ex" data-finmax></div>' : ''}`;
+  if (k === 'num') return `<div class="inrow">${numInput(code, `id="in_${code}"`)}<span class="unit">${esc(unitOf(code))}</span></div>${exHtml(t.ex)}${code === 'FIN_AMOUNT' ? '<div class="ex" data-eqcalc></div>' : ''}`;
   const long = ['PRJ_TYPE', 'BUSINESS_TYPE', 'ENSURE', 'PRJ_NAME', 'TEAM_EXP', 'PERMITS', 'TECH_DESC'].includes(code);
   return `${long ? `<textarea rows="1" id="in_${code}" data-f="${code}" data-code="${code}">${esc(val(code) ?? '')}</textarea>`
     : `<input type="text" id="in_${code}" data-f="${code}" data-code="${code}" value="${esc(val(code) ?? '')}" autocomplete="off" ${code === 'EMIT_INN' ? 'inputmode="numeric"' : ''}>`}${exHtml(t.ex)}`;
@@ -1367,10 +1363,6 @@ function itemHtml(it) {
         ${m ? `<div class="rows">${Array.from({ length: m }, (_, i) => `<div class="row m"><span class="lbl">Месяц ${i + 1}${calOf(i + 1) ? ` — ${calOf(i + 1)}` : ''}</span>${uInput('cpx:' + (i + 1), cpxAmtView(i + 1), 'CPX_M' + (i + 1), `aria-label="Оплата в месяце ${i + 1}, млн ₽"`)}<span class="unit">млн ₽</span>${shareOut('cpx:' + (i + 1), `Месяц ${i + 1}`)}</div>`).join('')}</div>
           ${baseHint('cpx', 'Сначала заполните бюджет')}<div class="total" data-sum="cpx"></div>`
           : '<p class="muted">Сначала укажите самый поздний срок готовности выше.</p>'}`; break; }
-    case 'equity':
-      body = `<label class="q" for="in_eq">Сколько собственных денег вы вкладываете в объект</label>
-        <div class="inrow">${uInput('eq', eqAmtView(), 'EQ_SHARE', 'id="in_eq"')}<span class="unit">млн ₽</span>${shareOut('eq', 'Собственные деньги')}<span class="unit">от бюджета</span></div>
-        ${baseHint('cpx', 'Сначала заполните бюджет на шаге 4')}${exHtml('Например: 15')}`; break;
     case 'tranches': { const n = trCount();
       body = `<span class="q">На сколько частей разделить получение денег</span>
         <div class="chips" role="radiogroup">${Array.from({ length: CONFIG.TRANCHES_MAX - TR_MIN + 1 }, (_, i) => i + TR_MIN).map(k =>
@@ -1549,7 +1541,7 @@ function refresh() {
   // итоги
   const setT = (k, t) => { const el = document.querySelector(`[data-total="${k}"]`); if (el) el.textContent = t; };
   setT('capex', fmtMln(num('PRJ_CAPEX'))); setT('capex2', fmtMln(num('PRJ_CAPEX'))); setT('fin', fmtMln(num('FIN_AMOUNT')));
-  { const el = document.querySelector('#stepCard [data-finmax]'), mx = finMax(); if (el) { el.hidden = mx === null; el.innerHTML = mx === null ? '' : `Максимальная сумма: ${fmtMln(Math.max(0, mx))} млн ₽ <small class="muted">(бюджет ${fmtMln(num('PRJ_CAPEX'))} − собственные средства ${fmtMln(num('PRJ_CAPEX') - mx)})</small>`; } }
+  { const el = document.querySelector('#stepCard [data-eqcalc]'); if (el) { const t = eqCalcText(); el.hidden = !t; el.textContent = t; } }
   // суммы и доли: поле доли, блокировка ввода без базы, строка «Итого: X из Y млн ₽ → Z %»
   document.querySelectorAll('#stepCard input[data-share]').forEach(el => { el.value = shareText(el.dataset.share); });
   document.querySelectorAll('#stepCard input[data-u^="tr:"]').forEach(el => { if (el !== document.activeElement && !RAW['u:' + el.dataset.u]) el.value = fmtNum(trAmtView(+el.dataset.u.slice(3))); });
@@ -1588,14 +1580,14 @@ function summaryRows(it) {
   switch (it.type) {
     case 'note': break;
     case 'spon': out.push(['Спонсор', SPON_TYPES[sponType()] ? SPON_TYPES[sponType()][0] : '—'], [sponType() === 'person' ? 'ФИО бенефициара' : TXT.SPON_NAME.s, sponNameView() || '—']); break;
-    case 'field': out.push([TX(it.code).s || TX(it.code).q, it.code === 'PRE_START' && num('PRE_START') !== null ? monthName(num('PRE_START')) : fmtCode(it.code)]); break;
+    case 'field': out.push([TX(it.code).s || TX(it.code).q, it.code === 'PRE_START' && num('PRE_START') !== null ? monthName(num('PRE_START')) : fmtCode(it.code)]);
+      if (it.code === 'FIN_AMOUNT') out.push(['Ваше участие в бюджете', eqCalcText().replace(/^Ваше участие в бюджете: /, '') || '—']); break;
     case 'contact': out.push(['Контакт', val('KONTAKT') || '—']); break;
     case 'start': { const s = startView().split('-'); out.push(['Начало финансирования', s[1] ? `${MONTHS[+s[1] - 1]} ${s[0]}` : '—']); break; }
     case 'capex': out.push(['Бюджет', `${fmtMln(num('PRJ_CAPEX'))} млн ₽`], ['Статьи', val('CAPEX_DESC') || '—']); break;
     case 'toggle': out.push([it.q.replace(/\?$/, ''), u[it.key] === 'yes' ? 'Да' : u[it.key] === 'no' ? 'Нет' : '—']);
       if (u[it.key] === 'yes') (it.subs || [it.sub]).forEach(c => out.push([(TXT[c] || {}).s || it.subQ || c, fmtCode(c)])); break;
     case 'cpx': out.push(['Оплаты по месяцам', Array.from({ length: cpxMonths() }, (_, i) => `${calOf(i + 1) || i + 1}: ${fmtMln(cpxAmtView(i + 1))} млн ₽ (${shareText('cpx:' + (i + 1))} %)`).join('; ') || '—']); break;
-    case 'equity': out.push(['Собственные деньги', `${fmtMln(eqAmtView())} млн ₽ (${shareText('eq')} % бюджета)`]); break;
     case 'tranches': out.push(['Части финансирования', Array.from({ length: trCount() }, (_, i) => `${num(`TR${i + 1}_M`) === null ? '—' : monthName(num(`TR${i + 1}_M`))}: ${fmtMln(trAmtView(i + 1))} млн ₽ (${shareText('tr:' + (i + 1))} %)`).join('; ')]); break;
     case 'accr': out.push(['Проценты до начала выплат', u.accr === 'first' ? 'в первый месяц выплат' : u.accr === 'split' ? `за ${fmtCode('ACCR_M')}` : '—']); break;
     case 'ramp': out.push(['Выход на план, % по месяцам', it.codes.map(c => fmtNum(+((num(c) || 0) * 100).toFixed(1))).join(' / ')]); break;
@@ -1655,6 +1647,7 @@ function inputNum(f, raw) {
   if (r.err) return;
   S.values[f.code] = r.v === null ? null : f.pct ? +(r.v / 100).toPrecision(15) : r.v;
   delete S.ui.forced[f.code];
+  if (f.code === 'FIN_AMOUNT') derive();   // EQ_SHARE и доли частей — от новой суммы
 }
 function onInput(t) {
   const u = U();
@@ -1672,11 +1665,10 @@ function onInput(t) {
     else { const r = parseInputNum(t.value); setRaw('u:cap:' + i, t.value, r.err, 'capex', 'PRJ_CAPEX'); if (!r.err) items[i].a = r.v; }
     commitCapex(items);
   } else if (t.dataset.u) {
-    const key = t.dataset.u, r = parseInputNum(t.value), item = key === 'eq' ? 'equity' : key.startsWith('cpx') ? 'cpx' : 'tranches';
+    const key = t.dataset.u, r = parseInputNum(t.value), item = key.startsWith('cpx') ? 'cpx' : 'tranches';
     setRaw('u:' + key, t.value, r.err, item, t.dataset.code);
     if (!r.err) {
-      if (key === 'eq') u.eqAmt = r.v;
-      else if (key.startsWith('cpx:')) { if (!u.cpxAmt) u.cpxAmt = Array.from({ length: 9 }, (_, i) => cpxAmtView(i + 1)); u.cpxAmt[+key.slice(4) - 1] = r.v; }
+      if (key.startsWith('cpx:')) { if (!u.cpxAmt) u.cpxAmt = Array.from({ length: 9 }, (_, i) => cpxAmtView(i + 1)); u.cpxAmt[+key.slice(4) - 1] = r.v; }
       else if (key.startsWith('tr:')) { u.trRescaled = false; delete u.trShares; /* клиент правит часть — доли возьмём из новых сумм */ if (!u.trAmt) u.trAmt = Array.from({ length: 6 }, (_, i) => trAmtView(i + 1)); u.trAmt[+key.slice(3) - 1] = r.v; }
     }
   } else if (t.dataset.grid) {
@@ -2032,7 +2024,7 @@ $('#btnClear').onclick = () => {
 
 /* Отладка и автотесты: window.PFL */
 window.PFL = { CONFIG, VALIDATION, LAYOUT, STEPS, TXT, ITEM_OF_CODE, STEP_OF_ITEM, ITEM_BY_ID, ensureSchema, importXlsx, buildXlsx, validateAll, stepState, itemVisible, itemMissing,
-  effValue, forcedValue, uiHidden, gState, applyRules, sendBlockers, trAmtView, finMax, hiddenSnapshot, contactView, capexView, docsFor, summaryRows, itemHtml, allStepsOk, derive, renderStep, refresh, tryNext, planHorizon, trCount, uiFromValues, innValid, parseInputNum,
+  effValue, forcedValue, uiHidden, gState, applyRules, sendBlockers, trAmtView, eqCalcText, hiddenSnapshot, contactView, capexView, docsFor, summaryRows, itemHtml, allStepsOk, derive, renderStep, refresh, tryNext, planHorizon, trCount, uiFromValues, innValid, parseInputNum,
   // ввод как у клиента — для автотестов
   input(code, raw) { const t = { dataset: { f: code }, value: raw, tagName: 'INPUT' }; onInput(t); applyRules(); },
   commitFin() { commitFin(false); applyRules(); }, fitTranches() { fitTranches(); applyRules(); }, trTotalOk,
